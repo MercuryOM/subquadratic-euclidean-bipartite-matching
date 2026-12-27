@@ -1,0 +1,15 @@
+{
+  "hub_reject_q1": true,
+  "stats": {
+    "batches": 1114,
+    "max_side": 158,
+    "expanded_edges": 104502,
+    "visited_slots": 2061,
+    "extra_prefix_vertices": 724,
+    "repeated_vertices": 44,
+    "nontrivial_cycle_slots": 241,
+    "hub_permutations": 120,
+    "certified_distances": 125,
+    "stress_rejected": 14
+  }
+}

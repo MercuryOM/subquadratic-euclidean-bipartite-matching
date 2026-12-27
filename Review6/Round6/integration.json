@@ -1,0 +1,26 @@
+{
+  "events": {
+    "explicit_graphs": 1185,
+    "with_hubs": 690,
+    "strict_witness": 69,
+    "wrong_certificate_rejected": 123,
+    "signed2": 81,
+    "quota_moves": 107,
+    "deleted": 78,
+    "tight_restored": 47,
+    "paid_restored": 31,
+    "reject": 473,
+    "random_integer": 36,
+    "radical": 6
+  },
+  "slots": {
+    "batches": 4338,
+    "max_side": 388,
+    "expanded_edges": 994927,
+    "visited_slots": 10361,
+    "extra_prefix_vertices": 3242,
+    "repeated_vertices": 1027,
+    "nontrivial_cycle_slots": 4052,
+    "certified_distances": 1185
+  }
+}

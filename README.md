@@ -1,3 +1,17 @@
+# Exact planar Euclidean bipartite matching: revised dependencies
+
+**MercuryOM · v0.3-candidate · Research candidate · Not peer reviewed**
+
+The proposed expected O(n^(9/5 + ε)) time bound is unchanged. The revised argument uses explicit real-weight perfect matching and static additively weighted Voronoi diagrams. It removes the previous fast negative-edge shortest-path and dynamic closest-pair speed assumptions.
+
+Internal review is conditional on Matoya v1, Theorem 1, and its transfer to the stated exact real RAM. There is no end-to-end formal proof of the algorithm. Finite checks cannot establish the asymptotic bound. [Proof, assumptions and test instructions](Review6/README.md).
+
+AI tools assisted research, arguments, code, checks and drafting. Original work © MercuryOM. All rights reserved.
+
+---
+
+## Earlier release notes
+
 # Exact Euclidean bipartite matching in expected O(n^(9/5 + epsilon)) time
 
 **MercuryOM · v0.2-candidate · CANDIDATE — review pending**

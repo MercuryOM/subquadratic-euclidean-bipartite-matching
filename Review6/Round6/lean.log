@@ -1,0 +1,5 @@
+'RoundSix.cutBound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RoundSix.allPaths' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RoundSix.attained' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RoundSix.bottom' depends on axioms: [propext, Classical.choice, Quot.sound]
+'RoundSix.finalCheck' depends on axioms: [propext, Classical.choice, Quot.sound]

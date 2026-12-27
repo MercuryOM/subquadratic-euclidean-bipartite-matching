@@ -1,0 +1,65 @@
+{
+  "manifest": "b589983d26454af1565366421910d7dad295b4f7742255157ced688878223372",
+  "entries": 739,
+  "R2": {
+    "ArithmeticMachine.lean": "e2fe22c664634fe06f3070dae80f3aed259640bba92bb3e4a7809a8fef09a9df",
+    "RealPrograms.lean": "ee157b193f5eb4662ebd2cd7e1be398f663893eebc2dfc75a3db8340dd4d71df"
+  },
+  "online": {
+    "RealPrograms.lean": {
+      "url": "https://raw.githubusercontent.com/vaclavrozhon/TCS500/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/RealPrograms.lean",
+      "size": 6342,
+      "sha256": "ee157b193f5eb4662ebd2cd7e1be398f663893eebc2dfc75a3db8340dd4d71df",
+      "lines": {
+        "62": "def rlist",
+        "89": "def tcs7377"
+      }
+    },
+    "ArithmeticMachine.lean": {
+      "url": "https://raw.githubusercontent.com/vaclavrozhon/TCS500/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/ArithmeticMachine.lean",
+      "size": 7250,
+      "sha256": "e2fe22c664634fe06f3070dae80f3aed259640bba92bb3e4a7809a8fef09a9df",
+      "lines": {
+        "83": "def run (model",
+        "149": "def compute (model"
+      }
+    },
+    "Models.lean": {
+      "url": "https://raw.githubusercontent.com/vaclavrozhon/TCS500/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/Models.lean",
+      "size": 4004,
+      "sha256": "298ca52d749b8c9a8ef47136727529dafd7263813480ce96083af39439f5b5a9",
+      "lines": {
+        "10": "abbrev Cube",
+        "58": "def frac"
+      }
+    },
+    "Geometry.lean": {
+      "url": "https://raw.githubusercontent.com/vaclavrozhon/TCS500/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/Geometry.lean",
+      "size": 4943,
+      "sha256": "edae2a85b7500cd33a37b6e08a8b57361d7fc856f3b304448e03a3aee3ddc8a3",
+      "lines": {}
+    },
+    "Optimization.lean": {
+      "url": "https://raw.githubusercontent.com/vaclavrozhon/TCS500/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/Optimization.lean",
+      "size": 4777,
+      "sha256": "3562b034dccbf0097ab4c1215c0f4cb11d2e1c07775c7d9a8476be10274f640e",
+      "lines": {
+        "11": "abbrev Vec",
+        "13": "def dot",
+        "14": "def lengthE",
+        "15": "def distanceE"
+      }
+    },
+    "PROOF-SHA256SUMS": {
+      "url": "https://raw.githubusercontent.com/tomabou/weighted_bipartite_matching_near_linear/1c6e41980bf1ffa188b5c19cb06f74e883855f9b/PROOF-SHA256SUMS",
+      "size": 73210,
+      "sha256": "b589983d26454af1565366421910d7dad295b4f7742255157ced688878223372",
+      "lines": {}
+    },
+    "Fortune": {
+      "url": "https://www.ibr.cs.tu-bs.de/courses/ws2526/ag/material/papers/Ch4/Fortune-1987-voronoi.pdf",
+      "size": 1288333,
+      "sha256": "45e816d1ab9b220c6ee4471e1e3cbf01072f0afe5b2736e00e51e4d4359a2253"
+    }
+  }
+}

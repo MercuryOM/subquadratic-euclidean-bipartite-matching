@@ -1,0 +1,838 @@
+WM.weighted_bipartite_matching_strong (ε : ℝ) :
+  0 < ε →
+    ∃ t C,
+      3 ≤ t.k ∧
+        0 < C ∧
+          ∀ (G : WM.Instance ℝ),
+            ∃! r,
+              (∀ (s : WM.Near.Memory), (WM.BinaryNear.binaryProgram t).observe G.input s = r) ∧
+                (r.val.1 = none ↔ ¬∃ M, WM.Perfect G M) ∧
+                  (∀ (M : WM.Edges ℝ),
+                      r.val.1 = some M →
+                        WM.Perfect G M ∧ ∀ (P : WM.Edges ℝ), WM.Perfect G P → WM.total WM.wt M ≤ WM.total WM.wt P) ∧
+                    WM.Matching G.edges r.val.2 ∧
+                      (∀ (P : WM.Edges ℝ), WM.Matching G.edges P → WM.total WM.wt P ≤ WM.total WM.wt r.val.2) ∧
+                        ↑r.time ≤ ↑C * (1 + ↑G.m ^ (1 + ε)) ∧
+                          (∀ (s u : WM.Near.Memory),
+                              (WM.BinaryNear.binaryProgram t).trace G.input s =
+                                (WM.BinaryNear.binaryProgram t).trace G.input u) ∧
+                            (∀ (s : WM.Near.Memory),
+                                ((WM.BinaryNear.binaryProgram t).trace G.input s).length ≤ 3 * r.time) ∧
+                              ∀ (H : WM.Instance ℚ),
+                                G = WM.Bits.embed H →
+                                  ∃ b Z,
+                                    WM.BinaryNear.liftAnswers b = r.val ∧
+                                      WM.CorrectAnswers H b ∧
+                                        (∀ (s : WM.Near.Memory),
+                                            (WM.BinaryNear.binaryProgram t).trace G.input s =
+                                              List.map (fun q => ↑q) Z) ∧
+                                          Z.length ≤ 3 * r.time ∧
+                                            (∀ q ∈ Z,
+                                                1 + WM.Bits.digits q.num.natAbs + WM.Bits.digits q.den ≤
+                                                  C * (WM.Bits.inputBits H + 1) ^ 10) ∧
+                                              (List.map WM.BinaryNear.bitLength Z).sum ≤
+                                                C * (WM.Bits.inputBits H + 1) ^ 11
+'WM.weighted_bipartite_matching_strong' depends on axioms: [propext, Classical.choice, Quot.sound]
+structure WM.Instance (W : Type) : Type
+number of parameters: 1
+fields:
+  WM.Instance.l : ℕ
+  WM.Instance.r : ℕ
+  WM.Instance.edges : WM.Edges W
+  WM.Instance.numbered : (List.map WM.number self.edges).Nodup
+  WM.Instance.bounds : ∀ e ∈ self.edges, WM.src e < self.l ∧ WM.dst e < self.r
+constructor:
+  WM.Instance.mk {W : Type} (l r : ℕ) (edges : WM.Edges W) (numbered : (List.map WM.number edges).Nodup)
+    (bounds : ∀ e ∈ edges, WM.src e < l ∧ WM.dst e < r) : WM.Instance W
+def WM.Instance.m : {W : Type} → WM.Instance W → ℕ :=
+fun {W} G => List.length G.edges
+def WM.Instance.input : {W : Type} → WM.Instance W → WM.Input W :=
+fun {W} G => ((G.l, G.r), G.edges)
+structure WM.Perfect {W : Type} (G : WM.Instance W) (M : WM.Edges W) : Prop
+number of parameters: 3
+parents:
+  WM.Perfect.toMatching : WM.Matching G.edges M
+fields:
+  WM.Matching.sub : M ⊆ G.edges
+  WM.Matching.left : (List.map WM.src M).Nodup
+  WM.Matching.right : (List.map WM.dst M).Nodup
+  WM.Perfect.coverL : ∀ u < G.l, u ∈ List.map WM.src M
+  WM.Perfect.coverR : ∀ v < G.r, v ∈ List.map WM.dst M
+constructor:
+  WM.Perfect.mk {W : Type} {G : WM.Instance W} {M : WM.Edges W} (toMatching : WM.Matching G.edges M)
+    (coverL : ∀ u < G.l, u ∈ List.map WM.src M) (coverR : ∀ v < G.r, v ∈ List.map WM.dst M) : WM.Perfect G M
+field notation resolution order:
+  WM.Perfect, WM.Matching
+structure WM.Matching {W : Type} (E M : WM.Edges W) : Prop
+number of parameters: 3
+fields:
+  WM.Matching.sub : M ⊆ E
+  WM.Matching.left : (List.map WM.src M).Nodup
+  WM.Matching.right : (List.map WM.dst M).Nodup
+constructor:
+  WM.Matching.mk {W : Type} {E M : WM.Edges W} (sub : M ⊆ E) (left : (List.map WM.src M).Nodup)
+    (right : (List.map WM.dst M).Nodup) : WM.Matching E M
+def WM.wt : {W : Type} → WM.Edge W → W :=
+fun {W} e => e.2.2.2
+def WM.total : {W : Type} → [AddCommMonoid W] → (WM.Edge W → W) → WM.Edges W → W :=
+fun {W} [AddCommMonoid W] w M => (List.map w M).sum
+def WM.Machine.Cmd.observe : {W Γ A σ : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {f : WM.Machine.Effect σ Γ A} → WM.Machine.Cmd W f → Γ → σ → WM.Machine.Run A :=
+fun {W Γ A σ} [Zero W] [One W] [Mul W] [Div W] [Add W] [Sub W] [LinearOrder W] {f} p x s =>
+  have r := p.run x s;
+  { val := r.val.1, time := r.time }
+inductive WM.Machine.Op : (W : Type) →
+  [Zero W] → [One W] → [Mul W] → [Div W] → [Add W] → [Sub W] → [LinearOrder W] → {A B : Type} → (A → B) → Type 1
+number of parameters: 8
+constructors:
+WM.Machine.Op.pass : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => x
+WM.Machine.Op.left : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A B : Type} → WM.Machine.Op W fun x => x.1
+WM.Machine.Op.right : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A B : Type} → WM.Machine.Op W fun x => x.2
+WM.Machine.Op.flag : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → (b : Bool) → WM.Machine.Op W fun x => b
+WM.Machine.Op.negB : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] → [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => !x
+WM.Machine.Op.andB : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 && x.2
+WM.Machine.Op.orB : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 || x.2
+WM.Machine.Op.zeroI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => 0
+WM.Machine.Op.oneI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => 1
+WM.Machine.Op.plusI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 + x.2
+WM.Machine.Op.minusI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 - x.2
+WM.Machine.Op.mulI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 * x.2
+WM.Machine.Op.divI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 / x.2
+WM.Machine.Op.leI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => decide (x.1 ≤ x.2)
+WM.Machine.Op.eqI : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => decide (x.1 = x.2)
+WM.Machine.Op.zero : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => 0
+WM.Machine.Op.one : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => 1
+WM.Machine.Op.plus : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 + x.2
+WM.Machine.Op.minus : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 - x.2
+WM.Machine.Op.times : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => x.1 * x.2
+WM.Machine.Op.quotient : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → (∀ (x : W), x / 0 = 0) → WM.Machine.Op W fun x => x.1 / x.2
+WM.Machine.Op.le : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → WM.Machine.Op W fun x => decide (x.1 ≤ x.2)
+WM.Machine.Op.head? : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => x.head?
+WM.Machine.Op.tail : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => x.tail
+WM.Machine.Op.nil : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A B : Type} → WM.Machine.Op W fun x => []
+WM.Machine.Op.cons : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => x.1 :: x.2
+WM.Machine.Op.empty : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] → {A B : Type} → WM.Machine.Op W fun x => WM.Machine.BinaryCell.empty
+WM.Machine.Op.node : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {A : Type} → WM.Machine.Op W fun x => WM.Machine.BinaryCell.node x.1 x.2.1 x.2.2
+WM.Machine.Op.parts : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W WM.Machine.BinaryCell.parts
+WM.Machine.Op.none : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A B : Type} → WM.Machine.Op W fun x => none
+WM.Machine.Op.some : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] → [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => some x
+WM.Machine.Op.present : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => x.isSome
+WM.Machine.Op.getD : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Op W fun x => x.1.getD x.2
+inductive WM.Machine.Code : (W : Type) →
+  [Zero W] → [One W] → [Mul W] → [Div W] → [Add W] → [Sub W] → [LinearOrder W] → {Γ A : Type} → (Γ → A) → Type 1
+number of parameters: 8
+constructors:
+WM.Machine.Code.atom : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] → {Γ A : Type} → {f : Γ → A} → WM.Machine.Op W f → WM.Machine.Code W f
+WM.Machine.Code.pair : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B : Type} →
+                  {f : Γ → A} →
+                    {g : Γ → B} → WM.Machine.Code W f → WM.Machine.Code W g → WM.Machine.Code W fun x => (f x, g x)
+WM.Machine.Code.seq : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B : Type} →
+                  {f : Γ → A} →
+                    {g : A → B} → WM.Machine.Code W f → WM.Machine.Code W g → WM.Machine.Code W fun x => g (f x)
+WM.Machine.Code.branch : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A : Type} →
+                  {p : Γ → Bool} →
+                    {f g : Γ → A} →
+                      WM.Machine.Code W p →
+                        WM.Machine.Code W f →
+                          WM.Machine.Code W g → WM.Machine.Code W fun x => if p x = true then f x else g x
+WM.Machine.Code.caseOpt : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B : Type} →
+                  {t : Γ → Option A} →
+                    {f : Γ → B} →
+                      {g : Γ × A → B} →
+                        WM.Machine.Code W t →
+                          WM.Machine.Code W f →
+                            WM.Machine.Code W g → WM.Machine.Code W fun x => (t x).elim (f x) fun y => g (x, y)
+WM.Machine.Code.inl : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B : Type} → {f : Γ → A} → WM.Machine.Code W f → WM.Machine.Code W fun x => Sum.inl (f x)
+WM.Machine.Code.inr : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B : Type} → {f : Γ → B} → WM.Machine.Code W f → WM.Machine.Code W fun x => Sum.inr (f x)
+WM.Machine.Code.caseSum : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B C : Type} →
+                  {t : Γ → A ⊕ B} →
+                    {f : Γ × A → C} →
+                      {g : Γ × B → C} →
+                        WM.Machine.Code W t →
+                          WM.Machine.Code W f →
+                            WM.Machine.Code W g →
+                              WM.Machine.Code W fun x => Sum.elim (fun y => f (x, y)) (fun y => g (x, y)) (t x)
+WM.Machine.Code.scan : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B : Type} →
+                  {l : Γ → List A} →
+                    {z : Γ → B} →
+                      {f : Γ × B × A → B} →
+                        WM.Machine.Code W l →
+                          WM.Machine.Code W z →
+                            WM.Machine.Code W f →
+                              WM.Machine.Code W fun x => List.foldl (fun b a => f (x, b, a)) (z x) (l x)
+WM.Machine.Code.loop : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {Γ A B : Type} →
+                  {n : Γ → ℕ} →
+                    {z : Γ → A} →
+                      {f : Γ × A → A ⊕ B} →
+                        WM.Machine.Code W n →
+                          WM.Machine.Code W z →
+                            WM.Machine.Code W f →
+                              WM.Machine.Code W fun x => WM.Machine.iterate (fun a => f (x, a)) (n x) (z x)
+inductive WM.Machine.Cmd : (W : Type) →
+  [Zero W] →
+    [One W] →
+      [Mul W] → [Div W] → [Add W] → [Sub W] → [LinearOrder W] → {σ Γ A : Type} → WM.Machine.Effect σ Γ A → Type 1
+number of parameters: 8
+constructors:
+WM.Machine.Cmd.pure : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A : Type} → {f : Γ → A} → WM.Machine.Code W f → WM.Machine.Cmd W fun x s => (f x, s)
+WM.Machine.Cmd.read : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Cmd W fun i v => (v i, v)
+WM.Machine.Cmd.write : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] → {A : Type} → WM.Machine.Cmd W fun a v => ((), WM.Machine.put v a.1 a.2)
+WM.Machine.Cmd.left : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ τ Γ A : Type} →
+                  {f : WM.Machine.Effect σ Γ A} →
+                    WM.Machine.Cmd W f →
+                      WM.Machine.Cmd W fun x s =>
+                        let r := f x s.1;
+                        (r.1, r.2, s.2)
+WM.Machine.Cmd.right : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ τ Γ A : Type} →
+                  {f : WM.Machine.Effect τ Γ A} →
+                    WM.Machine.Cmd W f →
+                      WM.Machine.Cmd W fun x s =>
+                        let r := f x s.2;
+                        (r.1, s.1, r.2)
+WM.Machine.Cmd.seq : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A B : Type} →
+                  {f : WM.Machine.Effect σ Γ A} →
+                    {g : WM.Machine.Effect σ A B} →
+                      WM.Machine.Cmd W f → WM.Machine.Cmd W g → WM.Machine.Cmd W (WM.Machine.effSeq f g)
+WM.Machine.Cmd.bind : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A B : Type} →
+                  {f : WM.Machine.Effect σ Γ A} →
+                    {g : WM.Machine.Effect σ (Γ × A) B} →
+                      WM.Machine.Cmd W f → WM.Machine.Cmd W g → WM.Machine.Cmd W (WM.Machine.effBind f g)
+WM.Machine.Cmd.branch : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A : Type} →
+                  {b : Γ → Bool} →
+                    {f g : WM.Machine.Effect σ Γ A} →
+                      WM.Machine.Code W b →
+                        WM.Machine.Cmd W f →
+                          WM.Machine.Cmd W g → WM.Machine.Cmd W fun x s => if b x = true then f x s else g x s
+WM.Machine.Cmd.caseOpt : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A B : Type} →
+                  {b : Γ → Option A} →
+                    {f : WM.Machine.Effect σ Γ B} →
+                      {g : WM.Machine.Effect σ (Γ × A) B} →
+                        WM.Machine.Code W b →
+                          WM.Machine.Cmd W f →
+                            WM.Machine.Cmd W g → WM.Machine.Cmd W fun x s => (b x).elim (f x s) fun a => g (x, a) s
+WM.Machine.Cmd.caseSum : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A B C : Type} →
+                  {b : Γ → A ⊕ B} →
+                    {f : WM.Machine.Effect σ (Γ × A) C} →
+                      {g : WM.Machine.Effect σ (Γ × B) C} →
+                        WM.Machine.Code W b →
+                          WM.Machine.Cmd W f →
+                            WM.Machine.Cmd W g →
+                              WM.Machine.Cmd W fun x s => Sum.elim (fun a => f (x, a) s) (fun b => g (x, b) s) (b x)
+WM.Machine.Cmd.scan : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A B : Type} →
+                  {l : Γ → List A} →
+                    {z : Γ → B} →
+                      {f : WM.Machine.Effect σ (Γ × B × A) B} →
+                        WM.Machine.Code W l →
+                          WM.Machine.Code W z → WM.Machine.Cmd W f → WM.Machine.Cmd W (WM.Machine.effScan l z f)
+WM.Machine.Cmd.loop : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A B : Type} →
+                  {n : Γ → ℕ} →
+                    {z : Γ → A} →
+                      {f : WM.Machine.Effect σ (Γ × A) (A ⊕ B)} →
+                        WM.Machine.Code W n →
+                          WM.Machine.Code W z → WM.Machine.Cmd W f → WM.Machine.Cmd W (WM.Machine.effLoop n z f)
+def WM.Machine.Op.eval : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A B : Type} → {f : A → B} → WM.Machine.Op W f → A → B :=
+fun {W} [Zero W] [One W] [Mul W] [Div W] [Add W] [Sub W] [LinearOrder W] {A B} {f} x x_1 =>
+  match A, B, f, x, x_1 with
+  | A, .(A), .(fun x => x), WM.Machine.Op.pass, x => x
+  | .(B × B_1), B, .(fun x => x.1), WM.Machine.Op.left, x => x.1
+  | .(A × B), B, .(fun x => x.2), WM.Machine.Op.right, x => x.2
+  | A, .(Bool), .(fun x => b), WM.Machine.Op.flag b, x => b
+  | .(Bool), .(Bool), .(fun x => !x), WM.Machine.Op.negB, x => !x
+  | .(Bool × Bool), .(Bool), .(fun x => x.1 && x.2), WM.Machine.Op.andB, x => x.1 && x.2
+  | .(Bool × Bool), .(Bool), .(fun x => x.1 || x.2), WM.Machine.Op.orB, x => x.1 || x.2
+  | A, .(ℕ), .(fun x => 0), WM.Machine.Op.zeroI, x => 0
+  | A, .(ℕ), .(fun x => 1), WM.Machine.Op.oneI, x => 1
+  | .(ℕ × ℕ), .(ℕ), .(fun x => x.1 + x.2), WM.Machine.Op.plusI, x => x.1 + x.2
+  | .(ℕ × ℕ), .(ℕ), .(fun x => x.1 - x.2), WM.Machine.Op.minusI, x => x.1 - x.2
+  | .(ℕ × ℕ), .(ℕ), .(fun x => x.1 * x.2), WM.Machine.Op.mulI, x => x.1 * x.2
+  | .(ℕ × ℕ), .(ℕ), .(fun x => x.1 / x.2), WM.Machine.Op.divI, x => if x.2 = 0 then 0 else x.1 / x.2
+  | .(ℕ × ℕ), .(Bool), .(fun x => decide (x.1 ≤ x.2)), WM.Machine.Op.leI, x => decide (x.1 ≤ x.2)
+  | .(ℕ × ℕ), .(Bool), .(fun x => decide (x.1 = x.2)), WM.Machine.Op.eqI, x => decide (x.1 = x.2)
+  | A, .(W), .(fun x => 0), WM.Machine.Op.zero, x => 0
+  | A, .(W), .(fun x => 1), WM.Machine.Op.one, x => 1
+  | .(W × W), .(W), .(fun x => x.1 + x.2), WM.Machine.Op.plus, x => x.1 + x.2
+  | .(W × W), .(W), .(fun x => x.1 - x.2), WM.Machine.Op.minus, x => x.1 - x.2
+  | .(W × W), .(W), .(fun x => x.1 * x.2), WM.Machine.Op.times, x => x.1 * x.2
+  | .(W × W), .(W), .(fun x => x.1 / x.2), WM.Machine.Op.quotient zero_rule, x => if x.2 = 0 then 0 else x.1 / x.2
+  | .(W × W), .(Bool), .(fun x => decide (x.1 ≤ x.2)), WM.Machine.Op.le, x => decide (x.1 ≤ x.2)
+  | .(List A), .(Option A), .(fun x => x.head?), WM.Machine.Op.head?, x => x.head?
+  | .(List A), .(List A), .(fun x => x.tail), WM.Machine.Op.tail, x => x.tail
+  | A, .(List B), .(fun x => []), WM.Machine.Op.nil, x => []
+  | .(A × List A), .(List A), .(fun x => x.1 :: x.2), WM.Machine.Op.cons, x => x.1 :: x.2
+  | A, .(WM.Machine.BinaryCell B), .(fun x => WM.Machine.BinaryCell.empty), WM.Machine.Op.empty, x =>
+    WM.Machine.BinaryCell.empty
+  | .(A × WM.Machine.BinaryCell A × WM.Machine.BinaryCell A), .(WM.Machine.BinaryCell A),
+    .(fun x => WM.Machine.BinaryCell.node x.1 x.2.1 x.2.2), WM.Machine.Op.node, x =>
+    WM.Machine.BinaryCell.node x.1 x.2.1 x.2.2
+  | .(WM.Machine.BinaryCell A), .(Option (A × WM.Machine.BinaryCell A × WM.Machine.BinaryCell A)),
+    .(WM.Machine.BinaryCell.parts), WM.Machine.Op.parts, x => x.parts
+  | A, .(Option B), .(fun x => none), WM.Machine.Op.none, x => none
+  | A, .(Option A), .(fun x => some x), WM.Machine.Op.some, x => some x
+  | .(Option A), .(Bool), .(fun x => x.isSome), WM.Machine.Op.present, x => x.isSome
+  | .(Option B × B), B, .(fun x => x.1.getD x.2), WM.Machine.Op.getD, x => x.1.getD x.2
+def WM.Machine.Op.steps : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] → [inst_6 : LinearOrder W] → {A B : Type} → {f : A → B} → WM.Machine.Op W f → ℕ :=
+fun {W} [Zero W] [One W] [Mul W] [Div W] [Add W] [Sub W] [LinearOrder W] {A B} {f} x =>
+  match B, A, f, x with
+  | .(ℕ), .(ℕ × ℕ), .(fun x => x.1 / x.2), WM.Machine.Op.divI => 2
+  | .(W), .(W × W), .(fun x => x.1 / x.2), WM.Machine.Op.quotient zero_rule => 2
+  | B, A, f, x => 1
+def WM.Machine.runScan : {A B : Type} → (B → A → WM.Machine.Run B) → List A → B → WM.Machine.Run B :=
+fun {A B} f x x_1 =>
+  List.brecOn (motive := fun x => B → WM.Machine.Run B) x
+    (fun x f_1 x_2 =>
+      (match (motive := (x : List A) → B → List.below (motive := fun x => B → WM.Machine.Run B) x → WM.Machine.Run B) x,
+          x_2 with
+        | [], b => fun x => { val := b, time := 1 }
+        | a :: as, b => fun x =>
+          let r := f b a;
+          let s := x.1 r.val;
+          { val := s.val, time := 6 + r.time + s.time })
+        f_1)
+    x_1
+def WM.Machine.runLoop : {A B : Type} → (A → WM.Machine.Run (A ⊕ B)) → ℕ → A → WM.Machine.Run (A ⊕ B) :=
+fun {A B} f x x_1 =>
+  Nat.brecOn (motive := fun x => A → WM.Machine.Run (A ⊕ B)) x
+    (fun x f_1 x_2 =>
+      (match (motive :=
+          (x : ℕ) → A → Nat.below (motive := fun x => A → WM.Machine.Run (A ⊕ B)) x → WM.Machine.Run (A ⊕ B)) x,
+          x_2 with
+        | 0, x => fun x_3 => { val := Sum.inl x, time := 2 }
+        | n.succ, x => fun x_3 =>
+          let r := f x;
+          match r.val with
+          | Sum.inl y =>
+            let s := x_3.1 y;
+            { val := s.val, time := 6 + r.time + s.time }
+          | Sum.inr y => { val := Sum.inr y, time := 6 + r.time })
+        f_1)
+    x_1
+def WM.Machine.Code.run : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] → {Γ A : Type} → {f : Γ → A} → WM.Machine.Code W f → Γ → WM.Machine.Run A :=
+fun {W} [Zero W] [One W] [Mul W] [Div W] [Add W] [Sub W] [LinearOrder W] {Γ A} {f} x x_1 =>
+  WM.Machine.Code.brecOn (motive := fun {Γ A} {f} x => Γ → WM.Machine.Run A) x
+    (fun {Γ A} {f} x f_1 x_2 =>
+      (match (motive :=
+          (A : Type) →
+            (f : Γ → A) →
+              (x : WM.Machine.Code W f) →
+                Γ → WM.Machine.Code.below (motive := fun {Γ A} {f} x => Γ → WM.Machine.Run A) x → WM.Machine.Run A)
+          A, f, x, x_2 with
+        | A, f, WM.Machine.Code.atom a, x => fun x_3 => { val := a.eval x, time := a.steps }
+        | .(A × B), .(fun x => (f x, g x)), p.pair q, x => fun x_3 =>
+          let r := x_3.1.1 x;
+          let s := x_3.2.1 x;
+          { val := (r.val, s.val), time := r.time + s.time + 1 }
+        | A, .(fun x => g (f x)), p.seq q, x => fun x_3 =>
+          let r := x_3.1.1 x;
+          let s := x_3.2.1 r.val;
+          { val := s.val, time := r.time + s.time + 1 }
+        | A, .(fun x => if p x = true then f x else g x), t.branch p_1 q, x => fun x_3 =>
+          let r := x_3.1.1 x;
+          let s := if r.val = true then x_3.2.1.1 x else x_3.2.2.1 x;
+          { val := s.val, time := r.time + s.time + 1 }
+        | A, .(fun x => (t x).elim (f x) fun y => g (x, y)), t_1.caseOpt p q, x => fun x_3 =>
+          let r := x_3.1.1 x;
+          let s :=
+            match r.val with
+            | none => x_3.2.1.1 x
+            | some a => x_3.2.2.1 (x, a);
+          { val := s.val, time := r.time + s.time + 3 }
+        | .(A ⊕ B), .(fun x => Sum.inl (f x)), p.inl, x => fun x_3 =>
+          let r := x_3.1 x;
+          { val := Sum.inl r.val, time := r.time + 1 }
+        | .(A ⊕ B), .(fun x => Sum.inr (f x)), p.inr, x => fun x_3 =>
+          let r := x_3.1 x;
+          { val := Sum.inr r.val, time := r.time + 1 }
+        | A, .(fun x => Sum.elim (fun y => f (x, y)) (fun y => g (x, y)) (t x)), t_1.caseSum p q, x => fun x_3 =>
+          let r := x_3.1.1 x;
+          let s :=
+            match r.val with
+            | Sum.inl a => x_3.2.1.1 (x, a)
+            | Sum.inr a => x_3.2.2.1 (x, a);
+          { val := s.val, time := r.time + s.time + 3 }
+        | A, .(fun x => List.foldl (fun b a => f (x, b, a)) (z x) (l x)), ls.scan z_1 body, x => fun x_3 =>
+          let r := x_3.1.1 x;
+          let s := x_3.2.1.1 x;
+          let out := WM.Machine.runScan (fun b a => x_3.2.2.1 (x, b, a)) r.val s.val;
+          { val := out.val, time := r.time + s.time + out.time + 1 }
+        | .(A ⊕ B), .(fun x => WM.Machine.iterate (fun a => f (x, a)) (n x) (z x)), n_1.loop z_1 body, x => fun x_3 =>
+          let r := x_3.1.1 x;
+          let s := x_3.2.1.1 x;
+          let out := WM.Machine.runLoop (fun a => x_3.2.2.1 (x, a)) r.val s.val;
+          { val := out.val, time := r.time + s.time + out.time + 1 })
+        f_1)
+    x_1
+def WM.Machine.Cmd.run : {W : Type} →
+  [inst : Zero W] →
+    [inst_1 : One W] →
+      [inst_2 : Mul W] →
+        [inst_3 : Div W] →
+          [inst_4 : Add W] →
+            [inst_5 : Sub W] →
+              [inst_6 : LinearOrder W] →
+                {σ Γ A : Type} → {f : WM.Machine.Effect σ Γ A} → WM.Machine.Cmd W f → Γ → σ → WM.Machine.Run (A × σ) :=
+fun {W} [Zero W] [One W] [Mul W] [Div W] [Add W] [Sub W] [LinearOrder W] {σ Γ A} {f} x x_1 x_2 =>
+  WM.Machine.Cmd.brecOn (motive := fun {σ Γ A} {f} x => Γ → σ → WM.Machine.Run (A × σ)) x
+    (fun {σ Γ A} {f} x f_1 x_3 x_4 =>
+      (match (motive :=
+          (A Γ σ : Type) →
+            (f : WM.Machine.Effect σ Γ A) →
+              (x : WM.Machine.Cmd W f) →
+                Γ →
+                  σ →
+                    WM.Machine.Cmd.below (motive := fun {σ Γ A} {f} x => Γ → σ → WM.Machine.Run (A × σ)) x →
+                      WM.Machine.Run (A × σ))
+          A, Γ, σ, f, x, x_3, x_4 with
+        | A, Γ, σ, .(fun x s => (f x, s)), WM.Machine.Cmd.pure p, x, s => fun x_5 =>
+          let r := p.run x;
+          { val := (r.val, s), time := r.time + 1 }
+        | A, .(ℕ), .(WM.Machine.Buffer A), .(fun i v => (v i, v)), WM.Machine.Cmd.read, i, v => fun x =>
+          { val := (v i, v), time := 2 }
+        | .(Unit), .(ℕ × A), .(WM.Machine.Buffer A), .(fun a v => ((), WM.Machine.put v a.1 a.2)), WM.Machine.Cmd.write,
+          x, v => fun x_5 => { val := ((), WM.Machine.put v x.1 x.2), time := 5 }
+        | A, Γ, .(σ × τ),
+          .(fun x s =>
+            let r := f x s.1;
+            (r.1, r.2, s.2)),
+          p.left, x, s => fun x_5 =>
+          let r := x_5.1 x s.1;
+          { val := (r.val.1, r.val.2, s.2), time := r.time + 5 }
+        | A, Γ, .(σ × τ),
+          .(fun x s =>
+            let r := f x s.2;
+            (r.1, s.1, r.2)),
+          p.right, x, s => fun x_5 =>
+          let r := x_5.1 x s.2;
+          { val := (r.val.1, s.1, r.val.2), time := r.time + 5 }
+        | A, Γ, σ, .(WM.Machine.effSeq f g), p.seq q, x, s => fun x_5 =>
+          let r := x_5.1.1 x s;
+          let t := x_5.2.1 r.val.1 r.val.2;
+          { val := t.val, time := r.time + t.time + 3 }
+        | A, Γ, σ, .(WM.Machine.effBind f g), p.bind q, x, s => fun x_5 =>
+          let r := x_5.1.1 x s;
+          let t := x_5.2.1 (x, r.val.1) r.val.2;
+          { val := t.val, time := r.time + t.time + 4 }
+        | A, Γ, σ, .(fun x s => if b x = true then f x s else g x s), WM.Machine.Cmd.branch test p q, x, s => fun x_5 =>
+          let r := test.run x;
+          let t := if r.val = true then x_5.1.1 x s else x_5.2.1 x s;
+          { val := t.val, time := r.time + t.time + 1 }
+        | A, Γ, σ, .(fun x s => (b x).elim (f x s) fun a => g (x, a) s), WM.Machine.Cmd.caseOpt test p q, x, s =>
+          fun x_5 =>
+          let r := test.run x;
+          let t :=
+            match r.val with
+            | none => x_5.1.1 x s
+            | some a => x_5.2.1 (x, a) s;
+          { val := t.val, time := r.time + t.time + 3 }
+        | A, Γ, σ, .(fun x s => Sum.elim (fun a => f (x, a) s) (fun b => g (x, b) s) (b x)),
+          WM.Machine.Cmd.caseSum test p q, x, s => fun x_5 =>
+          let r := test.run x;
+          let t :=
+            match r.val with
+            | Sum.inl a => x_5.1.1 (x, a) s
+            | Sum.inr b => x_5.2.1 (x, b) s;
+          { val := t.val, time := r.time + t.time + 3 }
+        | A, Γ, σ, .(WM.Machine.effScan l z f), WM.Machine.Cmd.scan ls z_1 p, x, s => fun x_5 =>
+          let r := ls.run x;
+          let t := z_1.run x;
+          let out :=
+            WM.Machine.runScan
+              (fun a b =>
+                let u := x_5.1 (x, a.1, b) a.2;
+                { val := u.val, time := u.time + 3 })
+              r.val (t.val, s);
+          { val := out.val, time := r.time + t.time + out.time + 2 }
+        | .(A ⊕ B), Γ, σ, .(WM.Machine.effLoop n z f), WM.Machine.Cmd.loop n_1 z_1 p, x, s => fun x_5 =>
+          let r := n_1.run x;
+          let t := z_1.run x;
+          let out :=
+            WM.Machine.runLoop
+              (fun a =>
+                let u := x_5.1 (x, a.1) a.2;
+                { val := WM.Machine.nextState u.val, time := u.time + 8 })
+              r.val (t.val, s);
+          { val := WM.Machine.resultState out.val, time := r.time + t.time + out.time + 7 })
+        f_1)
+    x_1 x_2
+@[reducible] def WM.Near.Memory : Type :=
+WM.Driver.Memory WM.Near.Buckets
+@[reducible] def WM.Driver.Memory : Type → optParam Type ℝ → Type :=
+fun σ W => WM.Mirror.Map × WM.Mirror.Originals W × σ
+@[reducible] def WM.Mirror.Map : Type :=
+WM.Machine.Buffer (Option ℕ)
+@[reducible] def WM.Mirror.Originals : Type → Type :=
+fun W => WM.Machine.Buffer (WM.Edge W)
+@[reducible] def WM.Parallel.Buckets : Type → Type :=
+fun W => WM.Machine.Buffer (WM.Edge W)

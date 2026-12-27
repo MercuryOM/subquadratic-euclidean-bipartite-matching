@@ -1,0 +1,38 @@
+[
+  {
+    "max_bin": 11,
+    "refresh_points": 21724,
+    "prunings": 2,
+    "tables": 747624,
+    "nearest_checks": 134912,
+    "pair_checks": 588,
+    "purge": 35401,
+    "marks": 133362,
+    "reinsertions": 5740,
+    "external_inserts": 294
+  },
+  {
+    "max_bin": 11,
+    "refresh_points": 22986,
+    "prunings": 2,
+    "tables": 786591,
+    "nearest_checks": 133760,
+    "pair_checks": 584,
+    "purge": 35039,
+    "marks": 131843,
+    "reinsertions": 6054,
+    "external_inserts": 292
+  },
+  {
+    "max_bin": 11,
+    "refresh_points": 21642,
+    "prunings": 2,
+    "tables": 748007,
+    "nearest_checks": 131840,
+    "pair_checks": 572,
+    "purge": 34895,
+    "marks": 134409,
+    "reinsertions": 5748,
+    "external_inserts": 286
+  }
+]

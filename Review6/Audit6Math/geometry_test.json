@@ -1,0 +1,46 @@
+{
+  "events": [
+    {
+      "x": "0",
+      "y": "0",
+      "time": "1",
+      "slopes": [
+        "-1/2",
+        "2",
+        "-3"
+      ],
+      "removed": 0,
+      "drift": "-25/8"
+    },
+    {
+      "x": "-9/20",
+      "y": "3/5",
+      "time": "37/20",
+      "slopes": [
+        "-1/7",
+        "1",
+        "1/3"
+      ],
+      "removed": 2,
+      "drift": "-10/63"
+    }
+  ],
+  "ties": {
+    "pairs": 18225,
+    "equal_true_values": 1333,
+    "coincident_equal": 405,
+    "dominance_boundary_ties": 360
+  },
+  "stars": {
+    "diagrams": 465,
+    "touch_only": 640,
+    "walks": 3364,
+    "starts_with_ties": 2108,
+    "point_contacts_ignored": 224
+  },
+  "histories": {
+    "covered_if_still_active": 14040004,
+    "earlier_purge_required": 37750944,
+    "miss": 0
+  }
+}

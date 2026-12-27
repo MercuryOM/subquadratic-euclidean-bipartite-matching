@@ -1,0 +1,25 @@
+import BinaryNear
+#check WM.weighted_bipartite_matching_strong
+#print axioms WM.weighted_bipartite_matching_strong
+#print WM.Instance
+#print WM.Instance.m
+#print WM.Instance.input
+#print WM.Perfect
+#print WM.Matching
+#print WM.wt
+#print WM.total
+#print WM.Machine.Cmd.observe
+#print WM.Machine.Op
+#print WM.Machine.Code
+#print WM.Machine.Cmd
+#print WM.Machine.Op.eval
+#print WM.Machine.Op.steps
+#print WM.Machine.runScan
+#print WM.Machine.runLoop
+#print WM.Machine.Code.run
+#print WM.Machine.Cmd.run
+#print WM.Near.Memory
+#print WM.Driver.Memory
+#print WM.Mirror.Map
+#print WM.Mirror.Originals
+#print WM.Parallel.Buckets

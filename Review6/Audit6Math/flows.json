@@ -1,0 +1,25 @@
+{
+  "cuts": {
+    "reachable_graphs": 46592,
+    "known_sets": 517120,
+    "cut_vs_explicit_path_sets": 1763840,
+    "two_slots_necessary": 167424,
+    "graph_orders": 1118208,
+    "q1_bad_orders": 86016
+  },
+  "slots": {
+    "feasible_contracted_permutations": 1448,
+    "digraphs": 160,
+    "instances": 1280,
+    "optimal_with_isolated_cycle": 42904,
+    "routes_revisiting_vertex": 61008,
+    "optimal_with_shared_vertex": 132248,
+    "optima": 171904,
+    "negative_control_single_slot_cost": -1,
+    "negative_control_required_cost": -2
+  },
+  "switches": {
+    "partial_injections": 209,
+    "routings": 561
+  }
+}
