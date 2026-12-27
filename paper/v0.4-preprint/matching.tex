@@ -1,0 +1,1497 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,top=26mm,bottom=27mm,left=28mm,right=28mm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,booktabs,xcolor,hyperref}
+\definecolor{ink}{RGB}{22,59,88}
+\definecolor{link}{RGB}{0,95,108}
+\providecommand{\PaperAuthor}{MercuryOM}
+\author{\PaperAuthor}
+\title{Exact planar Euclidean bipartite matching via sparse assignments and dual recovery}
+\date{27 December 2026}
+\hypersetup{colorlinks=true,linkcolor=link,citecolor=link,urlcolor=link,
+ pdftitle={Exact planar Euclidean bipartite matching via sparse assignments and dual recovery},
+ pdfauthor={\PaperAuthor},pdfsubject={Preprint. Conditional algorithmic bounds on an exact real RAM.}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\soft}{\widetilde O}
+\newcommand{\EE}{\mathbb E}
+\newcommand{\RR}{\mathbb R}
+\newcommand{\ceil}[1]{\lceil #1\rceil}
+\newcommand{\floor}[1]{\lfloor #1\rfloor}
+\newcommand{\poly}{\operatorname{polylog}}
+\newcommand{\cost}{\operatorname{cost}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\Salg}{\mathrm S}
+\newcommand{\Valg}{\mathrm V}
+
+\newcommand{\bodyhead}{\small\sffamily\color{ink}Exact planar Euclidean bipartite matching}
+\makeatletter
+\def\ps@preprint{\def\@oddhead{\bodyhead\hfil{\small\sffamily Preprint}}\let\@evenhead\@oddhead
+\def\@oddfoot{\hfil\small\thepage\hfil}\let\@evenfoot\@oddfoot}
+\makeatother
+\pagestyle{preprint}
+\raggedbottom
+\setlength{\emergencystretch}{1.6em}
+\setlength{\parindent}{1.25em}
+\clubpenalty=8000 \widowpenalty=8000 \displaywidowpenalty=8000
+\begin{document}
+\thispagestyle{plain}
+{\centering
+{\sffamily\small\color{link}PREPRINT \quad 27 DECEMBER 2026\par}
+\vspace{10pt}
+{\LARGE\bfseries\color{ink}Exact planar Euclidean bipartite matching\\[4pt]
+via sparse assignments and dual recovery\par}
+\vspace{8pt}
+{\large\PaperAuthor\par}}
+\vspace{4pt}\noindent{\color{ink}\rule{\linewidth}{0.65pt}}
+\begin{abstract}
+Given two labelled lists of $n$ planar points, we seek a bijection of minimum total
+Euclidean length. We give a reduction to explicit real-weighted perfect matching
+and static additively weighted Voronoi diagrams. Assuming the explicit bound of
+Matoya (Hexagon 2612.06996v1) and the static geometric interface specified below,
+the reduction gives a zero-error expected $O_\eps(n^{9/5+\eps})$ algorithm for
+each fixed $\eps>0$ on an exact real RAM. A separate bounded-time program always
+returns a permutation in $O(n^{29/16})$ steps and succeeds on at least two thirds
+of the tapes for each input. The main counting argument bounds the number of
+augmentations left after solving one relaxed child problem. A batching argument
+recovers prices from perfect matchings alone. Randomized searches use static
+diagrams on subsamples, while a fresh full diagram checks the final certificate.
+Coincident points and ties are allowed. The proof is conditional on the stated algorithmic
+interfaces and their simulation. Formal verification covers selected steps.
+\end{abstract}
+
+\section{Problem and guarantees}\label{sec:problem}
+Let $R=(r_0,\ldots,r_{n-1})$ and $B=(b_0,\ldots,b_{n-1})$ be lists in $\RR^2$,
+$n\ge1$. We use a point name also for its label, keeping the two colours disjoint.
+Given the coordinates, compute any minimizer of
+\[
+ \cost(\pi)=\sum_{j=0}^{n-1} c(r_j,b_{\pi(j)}),\qquad
+ c(r,b)=\|r-b\|_2,\qquad \pi\in\mathcal S_n .
+\]
+Every distance evaluated costs time. We assume no grid, spread bound,
+distribution, separation, or positive lower bound on the gap between distinct
+objective values.
+
+\paragraph{Computational model.}
+We use the \texttt{rational}, \texttt{ordinary}, \texttt{sqrt}, \texttt{random} configuration of
+\texttt{ArithmeticMachine.compute} in TCS-7377~\cite{tcs}. A finite program has
+rational real literals, exact arithmetic, strict comparisons, nonnegative square
+roots, indirect access, and fair bits. The integer registers have no word-width
+bound in this configuration. Arithmetic, control, memory, input, coin and output
+instructions all cost steps. Section~\ref{sec:machine} details the simulation
+and safeguards. All constants below are independent of the coordinates.
+
+\paragraph{External results and their scope.}
+We separate two interfaces so the dependence of the bound can be evaluated
+independently of the rest of the proof.
+\begin{description}
+\item[$\Salg$ (explicit optimization).] For each fixed $\eta>0$, a fixed deterministic
+plan returns any minimum-cost perfect matching of a feasible explicit bipartite
+graph with arbitrary real costs, in $O_\eta(1+M^{1+\eta})$ charged steps. Here
+$M$ counts edges and vertices. We use the feasible case of the first output of
+Matoya's Theorem~1~\cite{matoya}, with the fixed sources~\cite{source}
+and the simulation in Section~\ref{sec:machine}. The theorem is a preprint
+result, assumed here. It need not return prices.
+\item[$\Valg$ (static geometry).] Fortune's Theorem~4.4~\cite{fortune}
+gives the static planar diagram for $m$ additively weighted point sites
+in $O(m\log(2m))$ time and $O(m)$ space. Our application needs more.
+Appendix~\ref{app:static} explains the prescribed tie order for labelled
+versions, a decomposition into $O(m)$ closed pieces with linear total
+adjacency, and a constant-time test for strict conflict anywhere on a
+piece. A persistent index takes $O(m\log(2m))$ time and space to build
+and supports location in $O(\log(2m))$ time. These are the augmented
+static operations used below. The dynamic bounds and the independent
+certificate check are proved in Sections~\ref{sec:geometry} and~\ref{sec:clock}.
+\end{description}
+
+\begin{theorem}[Conditional bounds]\label{thm:main}
+Assume $\Salg$ and the augmented static interface $\Valg$ with the
+machine simulations specified below. Then the following hold.
+\begin{enumerate}
+\item For each fixed $\eps>0$ there is a uniform program which, on each fixed
+input with fresh independent bits, halts almost surely, returns only exact
+minimizers, and takes expected time $O_\eps(n^{9/5+\eps})$.
+\item There exist a single finite program and $C>0$ such that for every input,
+with $t=\floor{C n^{29/16}}$, every $t$-bit tape gives a permutation within
+$t$ steps. At least $2/3$ of all these tapes give an exact minimizer.
+The saving in the exponent is $3/16$.
+\end{enumerate}
+\end{theorem}
+
+The second program can return the identity on failure. The first program may
+restart. Neither statement gives a deterministic worst-case exact bound with
+these exponents, or a bit-complexity estimate. The loss $\eps$ affects time
+alone. We choose the program before seeing $n$ and the coordinates.
+
+\paragraph{Why sparsity alone is insufficient.}
+Even a nearly linear algorithm on the explicit complete graph must read
+$n^2$ records. A sample instead gives prices with some violated constraints.
+Discarding all nonsampled pairs would lose optimality. We keep a small set of
+exceptions and use ranks of the prices to add a separable alternative cost.
+Each level descends once. When the alternative is removed, the key inequality
+is
+\[
+                   q(w+1)\le (n-q)H .
+\]
+Here $q$ is the deficiency \emph{after} taking a maximum tight matching, $w+1$
+is the red rank, and $H$ bounds how often one pair can violate the sampled
+prices. With $w$ near $n^{1/5}$, only $\soft(n^{4/5})$ full price searches remain.
+Throughout, $\soft$ means a fixed power of $\log(2n)$ may be
+suppressed. We write the explicit solver's power loss separately.
+
+\paragraph{Relation to earlier work.}
+TOPP~6~\cite{topp} discusses the bipartite variant of minimum Euclidean
+matching. Kaplan et al.~\cite[Sections 7 and 9, Theorem 9.3]{kaplan} give an
+expected bound with a quadratic leading power for general planar inputs.
+Their conflict lists, pruning and two-sided candidates motivate our search
+structure. Sharathkumar~\cite{grid} treats bounded integer coordinates.
+The improved planar bound of Gattani, Raghvendra and
+Shirzadian~\cite{gattani} concerns independent samples from a common
+distribution and retains a spread factor. Here the two labelled lists
+are fixed before any bits are drawn. The accuracy parameter in the
+approximation scheme of Agarwal et al.~\cite{approx} plays a different
+role from the exponent loss $\eps$ here.
+Recent transport work studies linear memory~\cite{deblais} and assignment
+enrichment with random bijections and dual information~\cite{transport}.
+Our analysis needs a per-input bound on total work to obtain an exact
+permutation, independently of a tolerance. We make no priority claim for the
+use of prices, implicit costs, or random candidate sets.
+
+The earlier project release v0.2 already stated both exponents~\cite{history}.
+This revision supplies a way to recover prices without invoking a fast
+negative-edge shortest-path algorithm, derives its dynamic searches from
+static diagrams, and checks the result independently. It addresses only
+the two-colour, planar, minimum-sum problem. The paper does not settle the
+optimal exponent or certify a solution in the benchmark's proof environment.
+
+\paragraph{Algorithm at a glance.}
+The following procedure describes the reference recursion. The certified
+wrapper in Section~\ref{sec:clock} controls its actual implementation.
+\begin{quote}
+\noindent\textbf{Solve}$(i,P)$, retaining the first $i$ alternatives
+\begin{enumerate}
+\setlength{\itemsep}{2pt}
+\item If $i=d$ or $P$ is empty, solve the restriction $F=P$ and recover
+its prices by the distance reduction. Return the matching and prices.
+\item Start unit masses on $P$. For each of $T_i$ rounds, solve a weighted
+sample, recover prices and report violations. Repeat a rejected round with
+unchanged masses. Double the accepted violators' masses.
+\item Balance the blue minima, take the red rank and form the new
+alternative and domain $P'$ in \eqref{eq:child}.
+\item Call \textbf{Solve}$(i+1,P')$ once. Restore the parent costs and
+discard pairs that lose tightness. If none do, return the child solution.
+\item Normalize prices and maximize tight cardinality. Finish with one
+price search per remaining free red. Return the resulting primal and dual
+solutions.
+\end{enumerate}
+\end{quote}
+The root call uses $i=0$ and the implicit complete set. Section~\ref{sec:time}
+chooses the depth and all numerical parameters.
+
+\section{Prices from explicit perfect matchings}\label{sec:prices}
+For any cost matrix $C$, call prices $x$ feasible if $x_r-x_b\le C(r,b)$
+for every pair. An equality is a tight edge. A tight perfect matching attains
+the common lower bound $\sum_r x_r-\sum_b x_b$ on all permutations. Our explicit
+solver supplies only a matching. We first show how to recover the distances
+that will yield prices.
+
+\subsection{Routing partial injections}
+A directed network of width $h$ (a power of two) can route any partial
+injection from its input lines to its output lines by disjoint port paths
+using $O(h\log(2h))$ ports and connections. At width one use one port.
+At width $2a$ put two width-$a$ subnetworks between two banks of two-by-two
+switches. Each switch allows all input-output connections, and has one line
+to each subnetwork on the inner side. For a full permutation the requests
+form a 2-regular bipartite multigraph between the first and last banks.
+Alternately colour every even cycle, including parallel two-cycles. Each
+colour now induces a permutation through one subnetwork. Recurse, extending
+any partial injection to a permutation first and deleting the extra routes
+afterwards. Pad arbitrary widths to the next power of two.
+
+To encode ports in bipartite perfect matching, represent each by a left
+outgoing vertex and a right incoming vertex joined by a zero-cost idle edge.
+Encode a directed connection from one left vertex to the next right vertex.
+Each used port has one incoming and one outgoing connection. The network is
+acyclic, so the used ports decompose into routes between the external ends.
+Charging entry or exit edges allows a separable route cost.
+
+\subsection{Simultaneous paths with bounded congestion}
+\begin{lemma}[Distance reduction]\label{lem:distance}
+Suppose $S(M)$ is a nondecreasing time bound for explicit feasible perfect
+matching, including encoding and decoding. On a directed graph with $N\ge1$
+vertices, $m$ real-weighted arcs and no negative cycle, add a source $s$
+with zero arcs to all vertices. Exact distances from $s$ can be found with
+zero error in expected time
+\[
+ O\bigl(\ell S(C_0(m+N+1)\ell^2)+(m+N+1)\ell^3\bigr),
+ \qquad \ell=\ceil{\log_2(2N)},
+\]
+for an absolute constant $C_0$.
+\end{lemma}
+\begin{proof}
+Remove nonnegative self-loops. Write $d$ for the true distances and $H_0$ for
+the graph of arcs $uv$ with $d(v)=d(u)+c_{uv}$, including tight source arcs.
+Every vertex has a simple shortest path. Both $d$ and $H_0$ are used only
+in the analysis. Initially the known set $A$ is $\{s\}$ with recorded value
+zero. Shuffle the $N$ other vertices uniformly, process one, and after a prefix
+of length $k$ process the next $l=\min(k,N-k)$ vertices. The targets $T$ of
+each batch exclude vertices already in $A$. At the start of a good batch,
+$A$ contains the old prefix, all records there are exact, and every member
+has a tight path within $A$ from $s$.
+
+\smallskip\noindent\emph{One event for all cuts.}
+Let $Q=4\ell$. For each nonempty set $X$ of nonsource vertices let $U_X$
+consist of $X$ and all vertices unreachable from $s$ in $H_0-X$.
+Simultaneously for all $X$ and all doubling positions require
+\begin{equation}\label{eq:cuts}
+ \text{old prefix avoids }U_X
+ \quad\Longrightarrow\quad
+ \text{next batch contains at most }Q|X|\text{ members of }U_X .
+\end{equation}
+Fix $X,k$ and condition on the unordered set of the first $k+l$ vertices.
+If $a$ of them belong to $U_X$, failure needs $a>Q|X|$ and all $a$ in
+the last $l$ positions. The latter probability is zero for $a>l$, and
+otherwise at most $(l/(k+l))^a\le 2^{-a}$. A union bound gives
+\[
+ \Pr[\text{failure}]\le N\sum_{j\ge1}(N2^{-Q})^j
+       \le \frac{N}{16N^3-1}\le\frac1{15}.
+\]
+This event precedes the choice of the adaptive set $A$. For $X$ disjoint from
+$A$, the old prefix stays reachable within $A$. Thus
+$|T\cap U_X|\le Q|X|$, also true for $X=\varnothing$.
+
+Contract $A$ to a source, retain tight arcs leaving $A$ or between outside
+vertices, and split each outside vertex into an entrance and exit of capacity
+$Q$ between them. Give each target a unit arc from its exit to the sink.
+All other connections have capacity $|T|+1$. A cut of capacity less than
+$|T|$ cannot cross a large connection. Let $X$ denote the split vertices cut.
+Every target outside $U_X$ has a path avoiding $X$ after its last departure
+from $A$, so its sink arc must also cross. The cut therefore costs at least
+$Q|X|+|T|-|T\cap U_X|\ge |T|$. Integral max-flow and path decomposition
+give simultaneous tight paths, one per target. Remove cycles. The first
+singleton batch needs only a simple shortest path. In either case at most
+$Q'=\min(Q,|T|)$ visits per outside vertex suffice. No flow is computed.
+
+\smallskip\noindent\emph{The graph actually solved.}
+Skip an empty batch. For each $v$ outside $A$ scan arcs once collectively to
+compute $a_v=\min_{u\in A,\,uv\in E}(\widehat d(u)+c_{uv})$ and store a
+witness. The source ensures existence even for incorrect records.
+Give each outside vertex $Q'$ slots, each a left-right pair with a zero idle
+edge. For every outside arc $uv$ join every left slot of $u$ to every right
+slot of $v$ for cost $c_{uv}$. Add one right terminal per target, reachable
+at zero cost from each of its left slots.
+
+Add $|T|$ interchangeable left supplies. Route them through one padded network
+of width based on the total slot count $K=Q'|V\setminus A|$, where $V$
+includes $s$. The supplies enter distinct lines. One output leads to each
+right slot of $v$ at cost $a_v$. All other network connections are free.
+Both sides have equal size. Direct starts at one slot of each target give a
+perfect matching even on a bad shuffle. The graph size is
+\[
+ O(m Q^2+NQ+K\log(2K))=O((m+N)\ell^2).
+\]
+In particular there is no complete supply-to-slot table.
+
+\smallskip\noindent\emph{Decoding any optimum.}
+Contract routes, drop idle slots, and identify the two ends of each used
+slot. The chosen connections form one path ending at each terminal and
+some directed cycles. A path may revisit an original vertex through
+different slots. Cycles project to nonnegative closed walks. Under the
+invariant, prefixing a path with the known walk to its starting witness
+shows its cost is at least $d(t)$ for its terminal $t$. Conversely the
+simultaneous tight paths can use distinct slots for their visits. At a first
+vertex on such a path, $a_v=d(v)$ by the distance inequalities and the tight
+entry. Routing these starts attains $\sum_{t\in T}d(t)$. Thus every optimum
+attains every path bound individually and its detached cycles have cost zero.
+
+Accumulate along the paths and add \emph{all} their visited vertices to $A$,
+ignoring detached cycles. Each prefix is shortest, since a cheaper prefix
+would improve the walk. Repeated assignments agree and the invariant holds
+for the next batch. There is no need to copy a known prefix for each path.
+Reject a shuffle upon inconsistent assignments. At the end check source
+zero, $\widehat d(v)\le\widehat d(u)+c_{uv}$ on every arc, and reachability
+from $s$ along equality arcs. These checks give both a lower bound on every
+path and attaining paths, so any accepted records are exact.
+
+Reshuffle independently after rejection. Each attempt succeeds with
+probability at least $14/15$. There are $O(\ell)$ batches, linear processing
+per explicit graph, a linear final scan, and expected $O(N\ell)$ bit and
+control work for the shuffle. Charging each attempt conditional on reaching
+it gives the stated bound.
+\end{proof}
+
+\subsection{Explicit restrictions and separable alternatives}\label{sec:table}
+At level $i$ retain $i$ separable alternatives and a domain $P$ satisfying
+\begin{align}
+ K_i(r,b)&=\min_{1\le j\le i}\{A_j(r)-B_j(b)\},&
+ C_i&=\min(c,K_i), \qquad K_0=+\infty,\label{eq:cost}\\
+ \{(r,b):c(r,b)<K_i(r,b)\}&\subseteq P,& |P|&\le L_i .\label{eq:cover}
+\end{align}
+Minima of matrices are entrywise. Infinity denotes absence. The root uses
+all pairs, indexed by two labels without enumeration. Each level returns
+a perfect matching and prices feasible for $C_i$ and tight on that matching.
+
+For a list $F$ of true pairs define
+\[
+ C_F(r,b)=
+ \begin{cases}
+    \min\{c(r,b),K_i(r,b)\} & (r,b)\in F,\\
+    K_i(r,b)& (r,b)\notin F.
+ \end{cases}
+\]
+Only finite entries are allowed. At the root, a sample includes the
+diagonal and a leaf has $F=P=R\times B$. At any leaf the choice $F=P$
+gives $C_F=C_i$ by \eqref{eq:cover}, including ties. An empty domain can
+occur only when $i\ge1$, in which case the alternatives alone suffice.
+
+\begin{lemma}[Feasible restrictions]\label{lem:explicit}
+Fix $i\ge0$ and a list $F$. A finite-cost permutation for $C_F$ exists
+if and only if $i\ge1$ or $F$ contains a perfect matching. Under this
+condition the restriction has a feasible explicit realization of size
+$O(|F|+(i+1)n\log(2n))$. An optimal matching and its tight feasible
+prices for $C_F$ can be computed with one optimization and the distance
+reduction on a graph with $2n+i$ nonsource vertices and
+$O(|F|+(i+1)n)$ arcs.
+\end{lemma}
+\begin{proof}
+When $i=0$ the support of $C_F$ is exactly $F$. In particular
+$n=1$ and $F=\varnothing$ would be infeasible. When $i\ge1$ even one
+alternative makes every pair finite. No feasibility witness has to be
+computed or passed to $\Salg$.
+
+Use the listed edges directly. For each alternative make a separate routing
+network. Red label $r$ enters its line for $A_j(r)$, and the output line
+for $b$ leads to $b$ for $-B_j(b)$. A perfect matching in $F$ or the identity routed through one
+network gives feasibility, with unused ports idle. A perfect matching projects to a permutation. Conversely, assign
+each pair of any finite-cost permutation to a cheapest allowed realization.
+The pairs of each network form a partial injection and can be routed together.
+If any projected pair in an optimum used a strictly dearer realization,
+rerouting the entire permutation this way would improve it.
+
+For prices form a separate directed graph. Use the true arcs from red to
+blue for $F$, one centre per alternative with arcs of costs $A_j(r)$ into
+it and $-B_j(b)$ out of it, and the reverse of each chosen pair at cost
+$-C_F(r,b)$. The centres encode inequalities only. A negative simple cycle,
+after suppressing centres and reducing forward costs to their allowed minima,
+would give a strictly improving alternating cycle. A single forward and
+reverse pair cannot have negative sum. Thus there is no negative cycle.
+Apply Lemma~\ref{lem:distance} and set $f=-d$. Forward paths give
+$f(r)-f(b)\le C_F(r,b)$, and reverse arcs force equality on chosen pairs.
+The two graph sizes depend on the list length independently of solver time.
+\end{proof}
+
+\section{Sampling and one recursive call}\label{sec:descent}
+First analyse a reference execution with exact geometric queries. We require
+a minimum of $\|r-b\|_2+a_r+z_b$ over two active lists under insertion and
+deletion. Break ties by the red and then blue label. A singleton on one
+side gives a point query. For costs $C_i$ compare the geometric minimum with
+\[
+ \min_r\{a_r+A_j(r)\}+\min_b\{z_b-B_j(b)\},\qquad 1\le j\le i,
+\]
+using two heaps per alternative and the same tie order. An empty side has
+no candidate. The depth will be fixed. Section~\ref{sec:geometry} implements
+the geometric part with a small failure probability.
+
+\subsection{A weighted sample with few violations}
+Write $L=L_i$, $\lambda=\ceil{\log_2(2n)}$, $D=\ceil{\sqrt{nL}}$.
+Take $T\le2\sqrt{L/n}$ accepted rounds, with $L\ge n$.
+Start each level with integer mass one per pair of $P$.
+Draw $s=160D\lambda$ times independently with replacement in proportion to
+mass. Remove duplicates, add the diagonal and solve the resulting restriction
+by Lemma~\ref{lem:explicit}. For its prices $f_t$ and perfect witness $M_t$,
+\begin{equation}\label{eq:witness}
+ f_t(r)-f_t(b)\le K_i(r,b),\qquad
+ f_t(r)-f_t(b)\ \ge\ C_i(r,b)\quad ((r,b)\in M_t).
+\end{equation}
+The second inequality may be strict. An omitted true edge can cost less than
+the alternative realizing the witness. For example take red positions
+$0,2$ and blue positions $2,0$ on a line, a constant alternative of one,
+and only diagonal true pairs in $F$. The restricted costs are all one.
+The swapped permutation with red prices one and blue prices zero is tight
+there, yet both swapped pairs have current cost zero. The violations
+\[
+ V_t=\{(r,b): f_t(r)-f_t(b)>C_i(r,b)\}
+     =\{(r,b): f_t(r)-f_t(b)>c(r,b)\}
+\]
+are in $P$ and miss the entire sample.
+
+Insert the blues at weights $f_t(b)$. For each red position repeatedly query
+the least $c(r,b)+f_t(b)$. While it is strictly below $f_t(r)$, report that
+pair and temporarily delete the blue. Restore deletions before changing rows.
+If the total reported mass exceeds $D$, abandon this trial immediately and
+repeat with unchanged masses. Otherwise accept and double the mass of each
+violator. Even a rejected trial reports at most $D+1$ pairs, so it uses
+$O(n+D)$ external operations. Store extra mass over the initial ones in a
+lazy binary tree on the indices of $P$. Interval length gives the base mass.
+A uniform integer below the current total selects a leaf by child masses.
+Each draw or update takes logarithmically many tree operations, without
+initializing all $|P|$ leaves.
+
+\begin{lemma}\label{lem:mass}
+Conditional on any history at the start of a reference trial, the probability
+of rejection is below $1/4$. Every pair belongs to at most
+$H=\floor{\log_2(5L)}$ accepted violation sets.
+\end{lemma}
+\begin{proof}
+Total mass $W$ is at most $L+TD\le5L$. The strict sets for all prices are
+sign patterns of $n^2$ affine comparisons in $2n$ variables. Lowering all
+red prices by a sufficiently small common positive amount preserves all
+strict violations and moves ties to the nonviolating side. It suffices to
+count open regions. Adding one hyperplane creates at most the number of
+regions induced on it by earlier hyperplanes, so induction gives at most
+$\sum_{j=0}^{2n}\binom{n^2}{j}\le(n^2+1)^{2n}$ regions. A fixed set of
+mass greater than $D$ is missed with probability at most
+$\exp(-sD/W)\le\exp(-32n\lambda)$. Multiplication by the region count gives
+less than $1/4$. This simultaneous bound applies to the prices selected
+using the sample. After $h$ accepted violations the pair has mass $2^h\le5L$.
+\end{proof}
+
+\subsection{Balanced ownership of minima}\label{sec:quota}
+Choose quotas summing to $n$, each $\floor{n/T}$ or $\ceil{n/T}$.
+Shift each $f_j$ on \emph{both} colours and assign each blue $b$ to
+exactly one group $t(b)$ attaining its minimum shifted price, subject to
+the quotas. Several minima and several feasible assignments may coexist.
+Fix the order of group and point labels for ties in witness selection,
+settlement and the choice of an unfilled group. Keep the first predecessor
+at equal tentative distance.
+
+Insert blues in label order. With group potentials $\pi_j$, initially zero,
+maintain for each old $b$ assigned to $i$
+\begin{equation}\label{eq:move}
+ f_j(b)-f_i(b)+\pi_i-\pi_j\ge0\qquad\text{for every }j .
+\end{equation}
+For $i\ne j$ store the minimum raw move cost $f_j(b)-f_i(b)$ over group $i$
+and a witness. Empty groups have no outgoing arcs. For a new blue $z$ add
+a source with arcs of cost $f_j(z)$ and potential
+$\pi_s=\max_j(\pi_j-f_j(z))$. All reduced costs are nonnegative. Dense
+Dijkstra gives reduced distances $d'_j$ and hence raw distances
+$d_j=d'_j-\pi_s+\pi_j$. Choose an unfilled group minimizing the \emph{raw}
+distance. Predecessors from settled vertices give a simple shortest path
+even at zero increments. Move the old witnesses simultaneously along this
+path and insert $z$ in the first group. Internal groups have net change zero
+and the last gains one.
+
+Set $\pi_j=d_j$. For an unmoved point, distance inequalities give
+\eqref{eq:move}. If $b$ moved from $i$ to $j$, then
+$d_j-d_i=f_j(b)-f_i(b)$, so its new reduced cost to $h$ is
+$f_h(b)-f_i(b)+d_i-d_h\ge0$. The source arc gives the same conclusion for
+$z$. At the end replace $f_j$ by $f_j-\pi_j$ on both colours. The assigned
+group now attains a minimum and \eqref{eq:witness} and $V_j$ are unchanged.
+Deletable heaps per ordered group pair store raw costs. Each insertion
+moves at most $T$ points with $O(T)$ heap changes each. Total time is
+$O(nT^2\log(2n))$.
+
+\subsection{Compression by a red rank}
+Choose $1\le w<T$. Write $U_r$ for the $(w+1)$st smallest of the $T$ shifted
+red prices, counting multiplicities, and $B_b^*=\min_t f_t(b)$.
+Add $U_r-B_b^*$ as the next alternative. Recurse once with
+\begin{align}
+ C_{i+1}(r,b)&=\min\{C_i(r,b),U_r-B_b^*\},\nonumber\\
+ P'&=\bigcup_{t=1}^T V_t\ \cup\ \{(r,b): f_{t(b)}(r)<U_r\}.\label{eq:child}
+\end{align}
+If $c(r,b)<K_{i+1}(r,b)$ and $(r,b)\notin V_{t(b)}$, then
+$f_{t(b)}(r)\le c(r,b)+B_b^*<U_r$. This proves coverage.
+At most $w$ groups per row are strictly below the rank, even with ties. Thus
+\begin{equation}\label{eq:size}
+                       |P'|\le TD+nw\ceil{n/T}.
+\end{equation}
+Store each blue group once with inverse positions. Store the selected
+groups per row with cumulative lengths, and a sorted, deduplicated list
+of exceptions outside those groups. Row prefixes, group membership and
+binary searches convert between indices and pairs in either direction in
+polylogarithmic time. Building the representation costs $\soft(nT+TD)$.
+There is no intersection scan against the previous domain. Only the leaf
+may enumerate the represented domain.
+
+\section{Recovering a solution for the parent}\label{sec:up}
+Prices $x$ returned by the child are feasible for $C_i$. Keep the pairs
+still tight for $C_i$, deleting all others. Return immediately if none were
+deleted. Otherwise
+\[
+             x_r-U_r\le x_b-B_b^* \qquad\text{for all }r,b
+\]
+with equality on every deleted pair. All deleted endpoints attain the same
+value, both the maximum red difference and the minimum blue difference.
+Subtract it from all prices. Free reds now have $x_r=U_r$ and free blues
+$x_b=B_b^*$. Tight augmentations only remove vertices from these free sets.
+
+\subsection{Maximum cardinality on the full tight graph}
+At fixed prices, extend to a maximum matching $M$ on \emph{all} tight
+$C_i$-pairs, including those outside $P$. With feasible prices a minimum
+slack of zero is equivalent to existence of a tight neighbour. Use singleton
+queries at weights $-x_r,x_b$ with the alternative heaps. The following
+implementation of the Hopcroft--Karp phases~\cite{hk} costs
+$O(n^{3/2})$ external operations.
+
+In breadth-first search start from all free reds, repeatedly extract tight
+undiscovered blues, and remove each discovered blue from the search set.
+A matched blue leads to its unique red mate. On reaching a free blue finish
+the entire red layer. Keep only free blues at the terminal blue layer.
+In depth-first search freeze the phase-start matching and query only the
+next blue layer. Remove each encountered blue immediately. Failure through
+its unique red successor remains failure as available sets shrink. A success
+reserves the whole path. Each matched red has just one possible incoming
+matched edge, so this finds a maximal family of vertex-disjoint shortest
+augmenting paths. Flip the family together. Charge successful extractions
+to removed blues and failed searches to exhausted reds. All layer structures
+together use $O(n)$ operations per phase, with empty instances allocated
+on demand.
+
+If $a$ paths of length $l$ are flipped and another path of length at most
+$l$ can then augment, flip it too. The difference from the initial matching
+contains at least $a+1$ old augmenting paths, hence at least $(a+1)l$ edges.
+No flip can have cancelled an edge. Touching a previously flipped vertex
+would cancel its new matched edge. Avoiding every such vertex contradicts
+maximality of the family. Shortest length therefore increases. Once it
+exceeds $\sqrt n$, comparison with a maximum matching leaves only
+$O(\sqrt n)$ disjoint augmentations, proving the phase bound.
+
+\subsection{The deficiency inequality}
+\begin{lemma}\label{lem:gap}
+With $q=n-|M|$ after maximum tight augmentation,
+\begin{equation}\label{eq:gap}
+                         q(w+1)\le(n-q)H .
+\end{equation}
+\end{lemma}
+\begin{proof}
+Mark vertices reachable from free reds by forward tight edges and reverse
+matched edges with $\mu=0$, all others with $\mu=1$. This takes one more
+search. Free blues have mark one. Matched endpoints have equal marks, and
+$\mu_r\ge\mu_b$ on each tight edge.
+For each round let $g_v=f_t(v)-x_v$ and define
+\[
+ I_t(v)=
+ \begin{cases}
+ 1&g_v>0,\\
+ \mu_v&g_v=0,\\
+ 0&g_v<0 .
+ \end{cases}
+\]
+On the perfect witness $M_t$, \eqref{eq:witness} and feasibility give
+$g_r\ge g_b$. If both vanish, the pair is tight, so the mark rule still
+gives $I_t(r)\ge I_t(b)$. Summing over $M_t$ gives a nonnegative red
+minus blue sum in every round.
+
+On $M$ the reverse comparison $g_r\le g_b$ holds in every nonviolating
+round, and marks coincide. Each matched pair therefore contributes at most
+$H$ over all rounds. A free red has mark zero and price $U_r$, hence at most
+$T-w-1$ ones. A free blue has mark one and price $B_b^*$, hence exactly $T$
+ones. Summing in this second order gives
+$0\le(n-q)H-q(w+1)$.
+\end{proof}
+
+\begin{example}
+Maximality alone would fail. Take red coordinates $0,2$ and blue coordinates
+$-1,1$ on a line. Both rounds have red prices one, blue prices zero and
+diagonal witnesses. With $w=1$ the added cost is identically one and there
+are no violations. The child may swap the partners. Removing the cost-three
+pair leaves a maximal matching of size one. A tight path of length three
+is needed to bring $q$ to zero, as \eqref{eq:gap} requires.
+\end{example}
+
+\subsection{The remaining price searches}
+For each remaining free red grow a Hungarian alternating tree. Raise prices
+on both colours of the tree by the minimum slack from an inside red to an
+outside blue. Outgoing slacks stay nonnegative, incoming slacks increase,
+and all matched pairs have both endpoints on the same side. Add the
+minimizing blue and its mate if matched, or augment along the tight path
+if free. A zero step still adds a blue or terminates. Until termination the
+tree has one more red than blue, so the finite complete parent costs give
+an outgoing candidate.
+
+Let $Z$ be the accumulated increase in this search. When a red enters, store
+$a_r=Z_{\rm in}-x_r^{\rm in}$. Use weights $x_b$ for outside blues. The
+increment is $\min_{r,b}(C_i(r,b)+a_r+x_b)-Z$ over the cut. Each entering
+vertex starts receiving increases only at entry. At termination add
+$Z_{\rm end}-Z_{\rm in}$ to its entry price. The crossed tight edges give
+predecessors. One search uses $O(n)$ operations including initialization
+and settlement, for $O(nq)$ altogether. The resulting tight perfect matching
+and feasible prices complete the induction from Lemma~\ref{lem:explicit}.
+At the root they certify the desired objective.
+
+\section{Dynamic searches from static diagrams}\label{sec:geometry}
+We give the construction because both its error model and the permitted query
+positions matter. Only the original at most $2n$ positions will be queried
+externally. The weights can depend on past answers. A new external insertion
+receives a unique version, with at most one active version per label per
+instance of that colour. A weight change is a deletion followed by insertion. Internal
+movement preserves versions.
+
+\begin{proposition}\label{prop:search}
+Start with empty instances. Count creation and disposal of each instance
+among the external operations, along with updates and queries, and let
+$U$ be their total across instances. For prefixes of at most $n^3$ external operations
+and at most $n^3$ starts of each kind of randomized construction or geometric
+integer draw, the probability of a construction failure, missed coverage or
+excessive rejection is $n^{-\omega(1)}$. Until such an event, every query
+returns the prescribed minimizer or reports an empty side correctly. For such a
+prefix, counting a started operation, the work on
+such a prefix is $O((1+U)\lambda^{18})$ with the implementations below.
+\end{proposition}
+The exponent on the logarithm is only a convenient upper bound. The guarantee
+is amortized from empty structures. Missed coverage may go undetected.
+We prove the proposition in the rest of this section.
+
+\subsection{Static primitives and a common order}
+For site $p$ let $F_p(x)=\|x-p\|_2+w_p$. Use an additive common shift to make
+weights positive if necessary. The ordering of versions of the same colour
+is by true value at an original query, then label, then a fixed version
+order. Implement this by a positive infinitesimal times the label, followed
+by independent weaker weight perturbations for versions, followed by still
+weaker independent coordinate perturbations. Use one order across all
+subsamples of a population. A change of position changes distance by at most
+the displacement, including at coincident points. Thus at each original,
+unperturbed query position the order is strict and prescribed. All reported
+keys are recomputed from the unperturbed data. The heap for pairs compares
+true cost, red label, then blue label.
+
+Clip the sample diagram to a common box containing all positions with slack.
+Split at vertices and vertical tangencies in a generic direction and erect
+walls to the next arc or boundary. For $s$ sites this gives $O(s)$ closed
+pieces, each with one support function equal to the sample minimum on its
+entire closure. Each has constant descriptive complexity, though its
+boundary can have many neighbours. Total adjacency length measured in
+shared segments is $O(s)$. Point location takes $O(\log(2s))$ time after
+$O(s\log(2s))$ preprocessing time and space including the index. Choose a deterministic incident piece on a
+boundary. Appendix~\ref{app:static} treats event branches, perturbations,
+and the constant-size test for a strict conflict anywhere on a closed piece.
+
+\subsection{Random lists at a scale}
+For $m$ remaining versions $\mathcal H$ and a power of two $k$, when $m<2k$
+use one whole-box list of all versions with a formal infinite top. Otherwise
+build $J=\lambda^2$ independent diagrams, each on a uniform sample without
+replacement of
+$s=\floor{m/(2k)}$ sites. Thus $m/(4k)\le s\le m/(2k)$.
+For each closed piece $\tau$ of one diagram with support $a$ and sample
+minimum $F$, store the list
+\begin{equation}\label{eq:list}
+ \{a\}\ \cup\
+ \{p\in\mathcal H:\text{ some }x\in\tau\text{ has }F_p(x)<F(x)\}.
+\end{equation}
+Abort the entire attempt if any list exceeds $B_0 k$ entries, where
+$B_0=1+8\lambda^2$.
+
+\paragraph{Length and coverage are separate events.}
+Fix the history just before starting the entire scale, hence the population.
+There are at most $O((2m)^c)$ possible pieces with supports for an absolute
+$c$, since each uses a bounded number of sites and discrete branches.
+For a fixed possible piece to occur, the sample must miss all sites strictly
+below its support somewhere on the piece. If there are more than
+$8k\lambda^2$ such sites, this probability is at most
+$\exp(-8k\lambda^2s/m)\le e^{-2\lambda^2}$. Union bound over the possible
+pieces and the diagrams.
+
+At a fixed original position, one sample hits one of the first $k-1$ sites
+in sorted order with probability at most $(k-1)s/m\le1/2$. Except with
+probability $2^{-J}$, some diagram has top at least the $k$th smallest
+value there. Its selected list contains the first $k$, since equality at that
+position is possible only for the support. Union bound over the original
+positions. The full list is automatic. The independence calculation assigns
+all $J$ samples at scale start, even if construction later aborts. Conditioning
+on passing the length tests would not justify this calculation. The coverage
+event is used only in the proof.
+
+\paragraph{Enumerating strict conflicts.}
+The sample minimum $F$ is 1-Lipschitz. Along the segment from $x$ to the
+perturbed site $p$, travelling distance $a$ lowers $F_p$ by $a$ and lowers
+$F$ by at most $a$. Hence $\{F_p<F\}$ inside the box, if nonempty, contains
+$p$ and is star-shaped about it. Start at the \emph{perturbed site}, testing
+strictness there. Traverse adjacent pieces only from those whose closures
+intersect this strict set. A strict point on a boundary can be moved to
+the interior of the piece by continuity. A path inside the strict region
+can be slightly displaced to avoid the finitely many vertices and cross
+only shared segments. This also handles a start on a wall. Thus the
+traversal finds every conflict.
+
+A sampled site cannot beat its own sample minimum strictly. Skip it
+in the traversal, retaining it wherever it is a support.
+Use visit stamps per site and add supports separately. Charge unsuccessful
+neighbour tests to the initiating segment. Each accepted incidence scans
+the incident segments of its piece. Stop immediately on overflow. The
+total number of segment scans per diagram is bounded by
+\[
+             O\left(B_0 k\sum_{\tau}(1+\deg\tau)\right)
+             =O(B_0ks)=O(m\lambda^2).
+\]
+Starting locations, diagram construction and sample-array preparation fit
+this bound, apart from random draws accounted for below. This argument
+allows a piece of linear degree.
+
+\subsection{Pruning a static block}
+A block of current size $b>0$ is partitioned into components as follows.
+Build the first component starting with all $b$ versions. For
+$j=j_{\max}=\ceil{\log_2 b},\ldots,0$ in descending order, build the lists
+at $k=2^j$ on the remaining population $\mathcal H_j$. If their unpruned
+total length is $R_j$, remove from these lists and from the next population
+every version occurring more than
+\[
+                  P_j=\ceil{4(j_{\max}+1)R_j/b}+1
+\]
+times. Leave all its earlier, coarser records intact. Each scale eliminates
+at most $b/(4(j_{\max}+1))$ versions. At least $3b/4$ survive all scales
+and are assigned to this component. Recurse on the eliminated versions as
+a group to make the remaining components, using their own sizes in the
+formula. Each version has exactly one active component initially. An existing
+component can only lose active versions.
+
+There are $O(\lambda)$ components. At one scale $R_j=O(b\lambda^4)$,
+so $P_j=O(\lambda^5)$. Each version has $O(\lambda^7)$ retained occurrences
+in a block, counting even components where it was eventually pruned.
+Store reverse links to all retained occurrences.
+
+\subsection{Historical counters, deletion, and movement}
+Each colour maintains its own binary counter of insertions, including
+internal reinsertions. Each set bit holds a block. On a carry to bit $j$
+destroy the lower carried blocks, collecting only their currently active
+versions, and rebuild them together with the new version. The new block
+has at most $2^j$ versions. A block retains its historical capacity even if
+it becomes empty. Destroy all components of a block together, unlinking
+their reverse references. No array of historical capacity needs to be
+initialized.
+
+On external deletion revoke the version's active status and mark its
+occurrences in every surviving uncleared list, including old coarse
+records. When the number of distinct deletion marks in a scale-$k$ list
+reaches $\max(1,k/2)$, clear that list once. Queue all its still active
+versions assigned to this component for reinsertion, revoking each local
+assignment immediately to avoid duplicates. Finish the marks and clearings
+before processing the queue. Moved versions remain globally live and are
+never marked deleted merely because of movement. Process one colour at a
+time and allow no external queries until completion. A version remains
+identifiable after a block is destroyed, so a later external deletion of
+that version can invalidate heap entries.
+
+\begin{lemma}\label{lem:bottom}
+Assume coverage at every scale. Fix an instance, a nonempty colour and
+an original query position $x$ at a completed update. Let $h$ minimize the
+ordered key over \emph{all globally live versions of that colour in the
+instance}, across every block and component. Then $h$ occurs as an active
+site in a selected uncleared scale-one list of its current component.
+\end{lemma}
+\begin{proof}
+Within this component let $T_j$ be the largest original diagram top at $x$
+at scale $2^j$, using infinity for a full list. The tops here refer to the
+diagrams as built, even for cleared lists. If $F_h(x)\le T_0$, the list
+attaining that top contained $h$, which survived pruning. Clearing it would
+have removed $h$ from the component.
+
+Otherwise take the largest $j$ with $F_h(x)>T_j$. The coarsest list was
+full, so $j+1$ exists. Coverage at $j$ gives at least $2^j$ sites in the
+pre-pruning population $\mathcal H_j$ strictly below $h$ at $x$. All must
+now be externally deleted, since a moved but live site would still compete.
+Even if a smaller site was pruned at scale $2^j$ or moved to a
+different block, its retained coarser occurrences still receive its
+external deletion mark. Moving it alone creates no such mark.
+They and $h$ survived pruning at $j+1$. They were together in the selected
+list giving $T_{j+1}\ge F_h(x)$, including the possibility of equality for
+the support. At least $2^j$ deletion marks would have cleared this list and
+removed $h$, a contradiction. No monotonicity of the tops is required.
+\end{proof}
+
+\subsection{The pair heap and the cost of a prefix}
+Whenever a new block is built, refresh every active version in it. At that
+version's original position query the opposite colour in every component of
+every block, using all its scale-one diagrams. Insert pairs with \emph{all}
+active candidates in the selected lists into a global heap. Store both version
+identifiers and the true key. Lazily remove records at the top only when
+an endpoint has died externally. Movement alone preserves the pair.
+
+Fix the current minimizing pair. With either endpoint fixed, the other
+is the global minimum of its colour at that query position, since the
+fixed weight adds a constant and the orders agree on ties. Consider the
+later construction time of its two current blocks. The older endpoint has stayed active in that
+component throughout. By Lemma~\ref{lem:bottom} a current uncleared list
+contains it at the position of the newer endpoint. The list also contained
+it when the latter was refreshed. The pair therefore entered the heap and
+remains valid. Every valid record represents an available pair. Keeping only
+the best neighbour at refresh time would lose this argument if that neighbour
+were subsequently deleted.
+
+For the accounting, impose a provisional limit of $n^6$ insertions per
+instance. Up to first reaching it there are $O(\lambda)$ blocks per colour,
+so each external deletion marks $O(\lambda^8)$ occurrences. A clearing scans
+at most $B_0 k$ entries and has at least $\max(1,k/2)$ marks, each charged
+once. Thus through any prefix the total number $I$ of insertions, including
+reinsertions, is $O(U\lambda^{10})$. First reaching the limit would imply
+$n^6=O(n^3\lambda^{10})$, impossible for sufficiently large $n$.
+
+One refresh visits $O(\lambda^2)$ components, $O(\lambda^2)$ diagrams per
+component and $O(\lambda^2)$ entries per selected list. Location and the
+heap, including later stale removals, cost at most $O(\lambda^7)$ per refresh.
+Heap size is polynomial by the insertion and carry counts. Prefix shuffles
+generate the subsamples. Allowing each geometric integer at most $\lambda^2$
+draw attempts of $O(\lambda)$ bits for this analysis, one scale's $J$ diagrams
+use $O(b\lambda^5)$ work, so all scales, recursive components, reverse links,
+refreshes and eventual destruction fit $O((1+b)\lambda^7)$ per built block.
+Here component sizes sum geometrically. The number of carries to bit $j$
+per counter is at most its insertion count divided by $2^j$. Summing over
+bits and instances gives $O(I\lambda^8)$, hence the asserted prefix bound
+including queries and initializations. For an interrupted update, charge
+the carry already started and all marks available to that deletion. The
+overflow rule bounds even a partial traversal. Scanning old storage to
+collect live sites is charged to the destroyed block.
+
+For a geometric integer request, $\lambda^2$ consecutive rejections have
+probability at most $2^{-\lambda^2}$ by the sampling rule in
+Section~\ref{sec:machine}. At each eligible start use the fresh randomness
+conditional on the past, completing the proposed samples virtually if
+interrupted. Summing the length, coverage and rejection bounds up to the
+specified numbers of starts gives
+\begin{equation}\label{eq:bad}
+           n^{O(1)}\bigl(e^{-2\lambda^2}+2^{-\lambda^2}\bigr)
+                     = n^{-\omega(1)}.
+\end{equation}
+This proves Proposition~\ref{prop:search}. It gives no separate zero-error
+claim for the dynamic structure.
+
+\section{Accounting for the reference execution}\label{sec:time}
+The reference execution uses the exact prescribed answers for all geometric
+queries and charges a fixed multiple of $(1+U)\lambda^{18}$ for the entire
+sequence. It draws the actual logical samples and path permutations, paying
+for all trials and bit rejections. Include reading the input, a full static
+certificate check as in Section~\ref{sec:clock}, and output preparation.
+
+Fix a depth $d$ and use
+\begin{align*}
+ \beta_i&=(1-2^{-i})/5,&
+ \gamma_0&=1,& \gamma_{i+1}&=100(\gamma_i+1),\\
+ L_i&=\ceil{\gamma_i n^{2-\beta_i}},&
+ T_i&=\ceil{n^{1/5+\beta_{i+1}}},&
+ w&=\ceil{n^{1/5}},\qquad D_i=\ceil{\sqrt{nL_i}} .
+\end{align*}
+Use a full deterministic assignment algorithm for the finite range of small
+$n$ where the stated thresholds, including $w<T_i\le n$, need not hold.
+Let $a_i=3/2-\beta_i/2$ and $t_i=3/10+\beta_i/2$ be the exponents of $D_i$
+and $T_i$. Since $\beta_{i+1}=1/10+\beta_i/2$ and $\beta_i<1/5$,
+\[
+ t_i\le(1-\beta_i)/2,\quad T_i\le2\sqrt{L_i/n},\quad
+ T_iD_i\le4L_i,\quad a_i+t_i=9/5 .
+\]
+More precisely $T_iD_i\le4\sqrt{\gamma_i+1}\,n^{9/5}$ and
+$nw\ceil{n/T_i}\le4n^{2-\beta_{i+1}}$. Hence \eqref{eq:size} fits
+$L_{i+1}$. The initial $L_0=n^2$ costs only an indexing formula.
+
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Work charged & Expected bound up to fixed logarithmic factors\\
+\midrule
+Samples, reporting, mass updates & $T_iD_i$\\
+Explicit solves and price recovery & $O_\eta(T_iD_i^{1+\eta})$\\
+Quota shifts and child representation & $nT_i^2+T_iD_i$\\
+Tight phases and final reachability & $n^{3/2}$\\
+Remaining price searches & $nq\le n^2H/(w+1)$\\
+Single leaf including prices & $O_\eta((L_d+n)^{1+\eta})$\\
+Input, verification and encoding & $n$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For each trial all explicit sizes are $O_d(D_i\poly(2n))$ by the two
+lemmas in Section~\ref{sec:prices}. The calls for prices are added to the
+optimization cost. Their sizes depend on the edge list, so the exponent
+$1+\eta$ is applied only once. Conditional on reaching a trial its expected
+cost has the same uniform upper bound. Summing against the geometric reach
+probabilities in Lemmas~\ref{lem:distance} and~\ref{lem:mass} pays for
+rejected trials without any independence of cost and success. The single
+child per level gives at most $d$ descents and returns. Early termination
+on empty $P$ uses only the alternatives and is covered by the leaf bound.
+
+The explicit sample exponent is at most $9/5+2\eta$,
+$1+2t_i\le9/5$, and \eqref{eq:gap} gives the recovery exponent $9/5$ up to
+logs. The leaf exponent is at most
+\[
+                    9/5+2^{-d}/5+2\eta .
+\]
+For fixed $\eps>0$ choose rational $0<e\le\min(\eps,1/20)$, then
+$2^{-d}/5<e/4$, $\eta=e/8$, and absorb all fixed logarithmic powers into
+$O_e(n^{e/4})$. For the full reference charge $X$ this gives
+\begin{equation}\label{eq:expect}
+                 \EE X\le K n^p,\qquad p=9/5+e .
+\end{equation}
+For the bounded program instead take $d=8$ and $\eta=1/512$. Allowing
+$n^{1/1024}$ for all logarithms yields
+\begin{equation}\label{eq:exponents}
+ \frac{461}{256}+\frac{2}{512}+\frac1{1024}
+ =\frac{1849}{1024}<p=\frac{289}{160}<\frac{29}{16}.
+\end{equation}
+In particular the exponent used for the expectation need not equal the
+exponent used for the hard clock.
+
+\section{Portability to the target instructions}\label{sec:machine}
+The target is a statement about a fixed list of instructions~\cite{tcs}.
+We spell out the simulation that the operation counts require. It is a
+mathematical translation argument. A verified compiler and a complete
+instruction list remain outside the present evidence.
+
+\paragraph{Representation and control.}
+The input real list has $n$ at position zero, red coordinates beginning at
+$1+2i$ and blue coordinates beginning at $1+2n+2j$. Index register zero
+initially contains the integer $n$. All real literals in the entire program
+are rational. Use two strict comparisons for equality. Use ordinary integer
+addition, subtraction, multiplication, guarded quotient and remainder,
+comparison, nonnegative indirect addresses and conversion from integer to
+real. We need neither real-to-integer conversion nor index bit operations.
+Compute ceilings of fixed rational powers by doubling and integer binary
+search, testing $u^q\ge n^p$ for exponent $p/q$. The same method handles
+integer multipliers and square roots of integer products. Doubling suffices
+for logarithmic thresholds. No clock is set from coordinate precision.
+
+\paragraph{Which matching program is needed.}
+Each explicit invocation is feasible, even for an unsuccessful shuffle.
+Generate bounded endpoint labels and distinct edge identifiers. For parallel
+edges we may initialize only the encountered buckets $u|R'|+v$, where
+$|R'|$ is the right size. First write each edge to its bucket, then scan
+backwards replacing on less-than-or-equal cost, then emit winners in original
+order. Every read is initialized, no dense table is cleared, and ties keep
+the earliest original record. Any matching has a no-dearer replacement and
+the winning identifiers retain their decoding witnesses. The linear pass
+allows use of the feasible simple-graph pure plan in the pinned development
+\cite{source}. Its fixed-parameter bound has the form
+$T^{4k}\le C_k(m+1)^{4k+1}$ for $m$ input edges. A sufficiently large fixed
+$k$ with $4k\eta\ge1$ suffices, for example $128$ at $\eta=1/512$.
+We charge exactly one such linear filter followed by one pure plan per
+call. The complete two-output wrapper is unnecessary. We never assume a
+certificate of prices, an infeasibility decision, or a unique mathematical
+optimum.
+
+\paragraph{Simulation of the charged language.}
+For a fixed plan allocate register references for live subexpressions of
+the finite syntax. Represent pairs, list cells, binary cells, options and
+sums by immutable bounded-field records with tags and child references.
+Opening a constructor reads one level. Passing a list or subtree copies a
+reference. Keep empty tags distinct from payloads such as a real zero.
+Allocate monotonically and separate attempt storage by fresh addresses or
+generation tags. For the filter, separate its buckets from the immutable heap using
+different address classes. Every bucket read follows an initialization
+in this invocation, irrespective of the old contents.
+
+Natural subtraction is truncated by comparison. For natural or real division
+with a zero denominator the source value is zero, so branch before division.
+Positive natural denominators on nonnegative indices give the required
+quotient. Boolean operations and projections are fixed blocks. For sequence,
+pair construction, branching and case analysis, compose blocks statically,
+executing only the chosen branch of a test. A scan carries the input
+environment, accumulator and tail pointer. A loop stores remaining fuel
+and accumulator, decrements on continuation, and returns the appropriate
+tag on exit or exhaustion. No mathematical function in a type index is
+executed as a primitive.
+
+The invariant is that live references decode to their source values, old
+immutable nodes are preserved, and a mutable write changes only its intended
+cell. The elementary blocks preserve it directly, compositions preserve it
+in order, and scans and loops preserve it by induction on the traversed
+tail or fuel. The source charges for executed atoms, control and traversals,
+including termination. Taking the maximum implementation overhead among the
+fixed templates gives $O_k(1+T)$ target steps plus $O(1+M)$ for input and
+output records. This permits very large plan constants. It offers no
+finite-precision implementation guarantee. Sorting, heaps and balanced
+trees use ordinary comparisons, bounded records and explicit stacks. The
+geometric predicates are treated in Appendix~\ref{app:static}.
+
+\paragraph{Uniform integers.}
+A \texttt{coin} writes a real zero or one. Compare with $1/2$ and load an
+integer bit through the selected branch. For $[0,h)$ use the smallest
+number of bits with $2^a\ge h$, accumulating by doubling and addition.
+Reject and repeat on values at least $h$. For $h=1$ use no bit. Rejection
+has probability below $1/2$, and the accepted integer is uniform. Use
+successive uniform swaps for permutations and without-replacement prefixes.
+Logical mass sampling is with replacement. Charge every draw, branch and
+rejection. Only geometric draws use the separate tail event of
+Proposition~\ref{prop:search}.
+
+\section{Certification, coupling and two clocks}\label{sec:clock}
+\paragraph{Independent acceptance.}
+Check that the candidate gives $n$ distinct blue indices in range and
+$2n$ prices. Recompute all matched distances and require exact tightness.
+Build a fresh deterministic diagram on \emph{all} blues with weights $x_b$.
+At each original red coordinate locate a minimum and recompute the true
+value, requiring
+\[
+                    x_r\le \min_b\{c(r,b)+x_b\}.
+\]
+This is $\soft(n)$ work. The tie ordering selects a true minimizer. No
+sampled table or internal search answer is trusted. Summing inequalities
+for any permutation and equalities for the candidate proves optimality
+regardless of how the candidate arose.
+
+\paragraph{The unit of the attempt clock.}
+Expand the simulation into a finite set of basic blocks. One internal
+step is one guarded block, with a fixed bound on its target instruction
+count including the clock test, decrement, and any jump to failure.
+Split loops, scans, retries, individual bit requests and verification
+into these blocks. Every recurrent path passes a clock test, and each
+start counted in Proposition~\ref{prop:search} consumes a step. A test
+with no remaining budget transfers directly to the failure exit. The
+reference charge counts blocks with coefficients large enough to cover
+all such paths before the first geometric fault.
+
+\paragraph{Good prefixes.}
+Use independent conceptual streams for logical draws and geometric draws.
+Given the logical stream, the reference execution has fixed minimizer
+choices and a fixed external query sequence, almost surely finite by
+Section~\ref{sec:time}. Fix all other ties deterministically too. The
+reference charge $X$ includes the complete work in \eqref{eq:expect}, with
+a large enough geometric coefficient for every prefix. This charge does
+not require actually simulating a quadratic oracle.
+
+Let $u=p$ in the restart version and $u=29/16$ in the bounded version
+with $p$ from \eqref{eq:exponents}. Cap one attempt at
+$B_{\rm time}=K_0\ceil{n^u}$ internal steps, with fixed integer $K_0\ge24K$.
+For sufficiently large $n$ this is below $n^3$. Each eligible scale,
+diagram, draw and external operation costs at least one start step. Let
+$G$ include any excessive list, missing coverage or excessive geometric
+rejection among starts within this clock, completing random choices
+virtually for the estimates. By \eqref{eq:bad}, $\Pr(G)<1/24$.
+Use the history before the relevant fresh choices, without conditioning
+on the attempt finishing.
+
+Before a first fault, the answers and the external operations coincide
+with the reference. On $G^c$ even the work up to a timeout in mid-update
+is bounded by the full reference charge. Thus
+\[
+ \Pr[\text{attempt fails}]\le \Pr(G)+\Pr[X\ge B_{\rm time}]
+ \le \frac1{24}+\frac{K n^p}{B_{\rm time}}\le\frac1{12} .
+\]
+This applies Markov's inequality to an unconditional reference cost.
+After a fault there is no need to couple the subsequent operations.
+For finitely many smaller $n$ use the deterministic complete Hungarian
+algorithm with a larger fixed constant.
+
+\paragraph{Safety on arbitrary tapes.}
+Reserve separate regions for the immutable input, clock, attempt storage,
+candidate copy, fresh verifier and
+final output. Use bounded program counters and branches, range, type,
+generation, membership and emptiness checks, and guards for negative
+radicands and zero divisors. Reject malformed matches, missing domain
+indices, inconsistent distances, negative price steps, exceeded limits
+and timeouts. A failed internal invariant can lead to rejection or to a
+well-formed candidate for the full check. Use fixed failure branches before any undefined instruction.
+Only a completely verified copy can set the success flag. Neither exit
+needs to clear the attempt storage. No instruction inside an attempt
+emits output.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+On the infinite stream restart after a failure using fresh bits. Conditional
+success probability at least $1-1/12\ge5/6$ gives expected attempt count
+at most $6/5$ and almost sure termination. Each accepted solution is exact. This
+proves the first assertion with $p\le9/5+\eps$.
+
+For a finite tape perform a single capped attempt. If it fails, prepare
+the identity. After the decision convert the blue indices, in increasing
+red-label order, to reals and use \texttt{emit} and an explicit \texttt{halt}.
+Budget computation, the choice between the verified copy and the identity,
+and the entire output loop including the halt lie outside the attempt
+clock. For fixed constants $a,b,c$ the total target instruction count is
+at most
+\[
+                a B_{\rm time}+b(n+\lambda)+c .
+\]
+Here $a$ bounds a guarded block and the additive term includes the final
+exit test. This bound also covers an immediate guard failure. Increasing
+one constant $C$ absorbs the fixed overhead, the ceiling in $B_{\rm time}$,
+the finite small-input range and the floor in $t=\floor{C n^{29/16}}$.
+Consequently even a tape that continually causes rejections gives a
+defined permutation within the available fuel.
+
+The machine reads a bit at the current elapsed instruction count. The
+position of the $j$th request is fixed by the first $j-1$ answers. Positions
+are strictly increasing and below $t$. Each reachable prefix of $j$ answers
+therefore has $2^{t-j}$ extensions among length-$t$ tapes. This gives
+exactly the law of fresh bits, including when requests for separate streams
+are interleaved. The virtual continuations in the probability bound require
+no machine reads. In particular the event that the bounded program
+reaches the fallback depends only on the actual tape. Its probability is
+at most $1/12$ by the preceding bound on the extended probability space.
+Every nonfallback result passes the certificate check. This implies the
+claimed $2/3$ guarantee on the finite cube, regardless of whether the
+identity itself happens to be optimal.
+\end{proof}
+
+\section{What the formal checks establish}\label{sec:formal}
+We distinguish three questions. Does a certificate imply optimality?
+Does a program produce such certificates on enough tapes? Does the same
+program meet the instruction budget on every tape? The formal results
+below answer the first and give conditional implications for the others.
+
+\paragraph{Upstream.}
+The dependency audit tied the 739-entry source manifest to the pinned
+commit~\cite{source} and the manifest digest in the preprint. It rebuilt
+704 project modules with Lean 4.24.0, reusing external packages, and reported
+same-kernel replay of 19,596 logical declarations. The full upstream theorem
+reaches 15,439 declarations in 664 modules. These are dependency counts,
+not operation counts. The local bridge also checks the feasible weighted
+interface and a route through parallel-edge winners in the upstream cost
+language. The target-machine simulation is a separate paper argument.
+
+\paragraph{Local results.}
+The local development checks implications about decoded paths given a
+distance lower bound and a total cost bound, projection from suitable
+records, coverage and candidate counts, normalization, the deficiency
+inequality under the stated marking hypotheses, and soundness of recursive
+traces. In particular \texttt{Lean6.traceOptimal} takes an output with a
+root trace to an optimal permutation under the benchmark's actual
+\texttt{permCost}. The trace can certify a leaf directly. It neither forces
+the sampler to have run nor carries the search time. The results on
+frequency, path recovery and deficiency are separate lemmas, not an
+executed speed proof.
+
+For a common instruction list $P$ and $C>0$, \texttt{Lean6.conditional}
+implies \texttt{tcs7377} from \texttt{Obligations}$(P,C)$. For every input
+these include a defined result on every tape and, with $N_t=2^t$, a bad
+set $A$, nonnegative integer work $W(a)$ and budget $B>0$ satisfying
+\[
+ \begin{gathered}
+ 12|A|\le N_t,\qquad 12\sum_a W(a)\le N_t B,\\ 
+ a\notin A,\ W(a)<B\ \Longrightarrow\
+ \text{the actual output on }a\text{ admits a root trace}.\end{gathered}
+\]
+The finite counting implication is checked. Two further facts clarify
+what would suffice to instantiate the hypotheses.
+
+\begin{proposition}[Meaning of a root trace]\label{prop:trace}
+With no alternatives and all true edges allowed, a root trace for a given
+permutation and given prices exists exactly when the prices are feasible
+and tight on that permutation. On the Euclidean input the output predicates
+\texttt{emitsTrace} and \texttt{checked} are equivalent.
+\end{proposition}
+\begin{proof}
+The forward implication follows from soundness of the recursive trace.
+For the converse, write $x_i,y_j$ for red and blue prices. Use a leaf
+projection with direct pair costs and labels
+\[
+ d(r_i)=-x_i,\qquad d(b_j)=-y_j,\qquad
+ d(s)=\sum_i(|x_i|+|y_i|).
+\]
+Direct arcs satisfy the difference inequalities by feasibility, reverse
+arcs by tightness, and the source dominates every label reached by a
+zero arc. This projection asks only for difference feasibility. Its
+source label need not be zero, in contrast to the distance verifier of
+Lemma~\ref{lem:distance}. Thus a leaf alone realizes the trace.
+For \texttt{checked}, one also gives a minimizing blue in every row and
+the actual real encoding of the permutation. A row minimum exists on the
+finite nonempty input. Its inequality is equivalent to all inequalities
+in that row. This gives both directions for the output predicates.
+\end{proof}
+
+\paragraph{Integer budgets on the finite cube.}
+A success fraction of $5/6$ by itself would leave a rounding gap in a
+deduction of these particular obligations. With $N_t=32$, five failures
+are consistent with this fraction. Each of $A$ and $\{a:W(a)\ge B\}$
+can have at most $\floor{32/12}=2$ elements. Their union could cover
+only four failures.
+
+Instead let $A$ be the set of actual tapes for which the output lacks a
+\texttt{checked} certificate. It is contained in the fallback event,
+so the two $1/24$ estimates of Section~\ref{sec:clock} imply
+$12|A|\le N_t$. Given this count and defined outputs on every tape, take
+$W(a)=0$ for all $a$ and $B=1$. Proposition~\ref{prop:trace} gives the
+remaining implication outside $A$. These witnesses satisfy the logical
+existentials only. The actual execution time was charged separately,
+including failed attempts and the fallback. This route avoids defining
+the infinite reference cost as a function of a short tape.
+
+The supplementary Lean results \texttt{rootIff}, \texttt{traceIffChecked}
+and \texttt{certificateCount} in the namespace \texttt{MatchingReview}
+verify the certificate equivalences and this last implication from a
+count. They do not construct the common instruction list or prove the
+count and safety for it. An end-to-end Lean proof of \texttt{tcs7377}
+remains open in this development.
+
+\paragraph{Environment and limitations.}
+The benchmark pins Lean 4.33.1. The target-side checks used 4.38.0-rc1
+with two explicit Boolean type annotations in a compatibility copy of
+the interpreter. The local replay counts were 70 for the original local
+lemmas, 1,105 for the target environment and 7 for the external bridge.
+These environments overlap. The replay uses the corresponding Lean kernels
+and cached libraries. Finite tests use small graphs and substitute slower
+subroutines for fast primitives. They do not execute the full sweep,
+the upstream solver and the clock as a single target program.
+The supplementary checks used the compatible target environment.
+A later replay of existing upstream objects is distinct from the earlier
+project rebuild. Neither constitutes an independent proof of the solver's
+internal algorithm.
+
+\section*{Contributions and status}
+The author participated substantively in setting the research direction
+and verifying the arguments and results. GPT, used through Codex,
+contributed extensively to the mathematical development, code, writing
+and internal checks. This preprint has not undergone external peer review.
+No claim of priority is made.
+
+\medskip
+\noindent Copyright 2026 \PaperAuthor. All rights reserved in the original work.
+
+\appendix
+\section{Static weighted diagrams on the ordinary machine}\label{app:static}
+We detail the use of Fortune's static result~\cite[Section 4]{fortune}.
+This appendix justifies the bounded local descriptions required in
+Section~\ref{sec:geometry}, including their use in the verifier.
+Empty diagrams are treated separately. For a population shift all weights
+by $1+\max_p|w_p|$ if needed. This shift cancels in comparisons. Use the
+perturbations of Section~\ref{sec:geometry} before constructing diagrams.
+In particular equality in the dominance test cannot simply be resolved
+by discarding the dominated site before ties have been encoded. Sites
+$(0,0;0)$ and $(1,0;1)$ tie at $(2,0)$ and the second may have the smaller
+label.
+
+\subsection{Sweep events}
+Write a site as $(u_i,v_i;w_i)$, set $h_i=v_i+w_i$ and let $F_i$ denote
+its weighted distance. For $t>h_i$, rearranging and squaring gives
+\[
+ y+F_i(x,y)\le t\quad\Longleftrightarrow\quad
+ y\le g_i(x,t)=v_i+\frac{t-h_i}{2}
+                         -\frac{(x-u_i)^2}{2(t-h_i)} .
+\]
+At the boundary $t-y-w_i$ is positive. For $t<h_i$ the set is empty and
+at birth it is the downward ray at $u_i$ starting at the site. The union
+of these sublevel sets therefore has the upper envelope of the born
+parabolas as its regular front. Equal adjacent winners give true minimum
+ties. Conversely use $t=y+\min_i F_i(x,y)$ at a diagram boundary, treating
+birth rays separately.
+
+For $h_p>h_q$ put $a=t-h_p>0$, $d=h_p-h_q$, $e=u_p-u_q$. Completing the
+square gives the two potential breakpoints
+\[
+ x=u_p+\frac{ae\ \pm\
+  \sqrt{a(a+d)(\|p-q\|_2^2-(w_p-w_q)^2)}}{d}.
+\]
+A negative last factor means the later site is dominated. Equality is
+excluded after perturbation. Positive factors give continuous distinct
+roots at every later finite time. The earliest parabola wins at both
+infinities. At the birth of $p$ compare the old front at $u_p$ to $v_p$.
+If higher, an older site is strictly cheaper at $p$ and dominates everywhere
+by the triangle inequality. If lower, the unique old support is split by
+the two roots tending to $u_p$. Their common start on the old front can
+be retained as a degree-two auxiliary vertex. The first site starts a
+single interval.
+
+At a triple event let the three slopes in increasing order be $l<m<r$.
+They are distinct by simplicity of pair roots. A parabola of slope $s$
+has time derivative $(1+s^2)/2$. Along the outer intersection
+$x'=-(l+r)/2$. The derivative of the middle height relative to the outer
+height there is
+\[
+                      (m-l)(m-r)/2<0 .
+\]
+Thus the middle interval disappears. A hidden interval cannot emerge by
+the reverse event. Distinct branches of the same pair never meet after
+birth. Between births there are no other first changes of order, since
+roots remain simple, finite and continuous.
+
+Predict the earliest future meeting of each two adjacent breakpoints on
+their \emph{current branches}, invalidating predictions on adjacency changes.
+For three distinct sites solve
+\[
+            (x-u_i)^2+(y-v_i)^2=(z-w_i)^2,\qquad z\ge w_i .
+\]
+Subtracting two pairs gives $x,y$ affine in $z$ for noncollinear sites.
+Substitution gives a quadratic. Filter by original signs, by $t=y+z$ and
+by the current two branches. The same triple can give two vertices, so
+global deduplication by triple is unsound. Each birth adds at most two
+breakpoints and each disappearance removes one. The priority queue and
+ordered front need only a constant number of neighbourhood changes per
+event. Record the site pair, branch, start and end events and side labels,
+including unbounded ends and a single whole-box winner.
+
+Independent position and weight perturbations exclude equal birth times,
+collinear triples, equality in dominance and equal weights. A fourth
+weight avoids a prescribed triple equality. At a fixed event time two
+other sites have finitely many possible breakpoints, so a free weight of
+a distinct triple can avoid simultaneous meeting. Birth on a pre-existing
+breakpoint is avoided by varying the new horizontal coordinate. The
+quadratic leading coefficient and the slope of $t(z)$ for a triple are
+generically nonzero, as witnessed already by equal weights and noncollinear
+sites. Thus distinct solutions for one triple have distinct event times.
+Shared roots forced by a true vertex or birth are retained.
+
+\subsection{Decomposition and exact conflict tests}
+Choose a box by extending the coordinate extrema by one, with weaker
+independent perturbations of its walls. After clipping, use $X=x+\xi y$,
+$Y=y$ with a generic weak shear for decomposition only. Distances are
+always Euclidean in the original axes. Split conic arcs at endpoints, box
+intersections and vertical tangencies. The latter solve a conic equation
+and its partial derivative in $Y$. Distinct event points can be separated
+in projection by the direction choice. Each nondegenerate conic has only
+finitely many tangents through a prescribed point and two distinct
+nondegenerate conics have finitely many common tangents, by intersection
+of their dual conics. Shared vertices are identified before decomposition.
+
+Shoot walls only from these events to their immediate neighbours or box
+sides. Wall ends generate no new walls. A sweep in $X$ updates the adjacent
+gaps of an ordered tree of monotone arcs. Each event makes a constant
+number of walls, so the number of pieces and shared boundary segments
+is linear. Match the two interval subdivisions of each arc in order for
+adjacency. Path copying saves the tree of each open slab with piece
+identifiers on the gaps. Locate by slab and height, using an incident slab's
+limiting heights on an event line and the closure of a containing piece.
+This costs logarithmic query time and $O(m\log(2m))$ total construction
+time and storage for $m$ sites. Although neighbours subdivide a side, its
+geometric description needs only the original arc and two endpoints.
+
+For a closed piece $\tau$ supported by $q$, decide whether $F_p<F_q$
+somewhere on $\tau$. If $p=q$, return false before performing any
+elimination. For distinct versions, the perturbation makes $w_p\ne w_q$,
+even at coincident original positions. If $p\in\tau$, test at $p$ by the segment inequality
+with $F_q$. Otherwise any interior strict point gives a strict boundary
+point by following the segment to $p$ up to first exit. Test the two
+geometric bounding arcs and the walls, including collapsed sides. On a
+straight side parametrize $x=x_0+tv$ in the original axes. At equality
+with common value $z$, subtraction gives
+\[
+  2(w_q-w_p)z=\|x-p\|^2-\|x-q\|^2-w_p^2+w_q^2 .
+\]
+The right side is affine in $t$. Divide by the nonzero coefficient and
+substitute in one squared equation, then retain only roots on the side
+with $z\ge\max(w_p,w_q)$. On a curved side $F_q=F_r$ for another site $r$. For $p=r$ there is no strict point on that side. Otherwise use the triple
+equations above. Retain actual roots on the branch and interval. Test
+endpoints, roots and a parameter midpoint between consecutive distinct
+cuts. Continuity makes these tests sufficient. This procedure has constant
+cost per geometric piece regardless of the number of adjacent segments.
+
+For example take $q=(0,1;0)$, $r=(0,-5/2;0)$ and $p=(3/2,-1;2)$ on
+the box $[-4,4]^2$. Restrict the sample bisector $y=-3/4$ to the
+subsegment $0\le x\le4$ and compare $4F_p$ with
+$4F_q$. At $x=0$ the values are $8+\sqrt{37}$ and $7$, and at $x=4$ they
+are $8+\sqrt{101}$ and $\sqrt{305}$. At $x=3/2$ they are $9$ and
+$\sqrt{85}$. Both endpoint comparisons miss a strict conflict between
+them. At the other box endpoint $x=-4$ the same comparison is
+$8+\sqrt{485}>\sqrt{305}$. The strict inequalities persist under small
+perturbations.
+
+\subsection{Compiling predicates}
+All events are represented by original sites and branch identifiers.
+Previous event times only filter candidates. Clipping, wall endpoints,
+height tests and intervening midpoints introduce bounded additional
+depth. Handle vanishing leading coefficients, denominator signs, zero
+discriminants and the unsquared branch conditions explicitly. Each test
+therefore has a fixed template using rational operations and square
+roots. Equivalently a fixed real closed field predicate could be eliminated
+offline~\cite{basu}. Here is a direct implementation.
+
+Clear nonzero denominators without changing signs by multiplying by their
+squares. Order the radicals by generation. Reduce powers of the last
+radical using its square to obtain $a+b\sqrt{d}$ with $d\ge0$ involving
+only earlier radicals in $a,b,d$. Then
+\[
+ 0<a+b\sqrt d\quad\Longleftrightarrow\quad
+ \begin{cases}
+   a>0\ \text{or}\ a^2<b^2d,& b\ge0,\\
+   a>0\ \text{and}\ b^2d<a^2,& b<0 .
+ \end{cases}
+\]
+Apply the same test to its negative for equality. Recursion removes one
+radical at a time. In the resulting polynomials, order infinitesimals
+from weakest to strongest and take the lexicographically first nonzero
+coefficient by increasing exponent. Combine repeated variables. Only
+constantly many site identifiers appear in a predicate. The order can be
+determined locally, with no enumeration of all symbols. Existing real
+prices enter as scalars. For each finite population, all possible
+subsamples and their local tests form a finite family. Sufficiently small
+successive real perturbations realize the same signs simultaneously,
+justifying the planar continuity arguments. The program never needs to
+compute their magnitudes.
+
+\section{Sensitivity to the explicit exponent}\label{app:slow}
+The reduction also quantifies the cost of weakening the optimization
+hypothesis. Suppose for each fixed $\eta>0$ a complete feasible solver
+takes $O_\eta(1+M^{\sigma+\eta})$. For
+$1\le\sigma<(1+\sqrt7)/3$ the expected-time argument permits any saving
+\[
+             0<\delta<\frac{2\sigma+2-3\sigma^2}{\sigma^2+3\sigma+1}.
+\]
+To see this, choose $u$ strictly between $\delta$ and the upper endpoint.
+Write $\beta=2-(2-u)/\sigma$ and $X_0=u+\beta$. The strict constraint on
+$u$ is exactly $\sigma+(\sigma+1)X_0<2-u$, so $X_0<1/2$.
+Take a fixed depth $d$ large enough that the left side can absorb
+$\sigma\beta/d$ with strict slack. Set $\beta_i=i\beta/d$,
+$t_i=u+\beta_{i+1}$ and take $w,T_i,L_i$ of orders
+$n^u,n^{t_i},n^{2-\beta_i}$ respectively. Use a violation threshold
+$D_i=\ceil{n^{2-\beta-t_i}}$ and sample size
+$\ceil{160\lambda n L_i/D_i}$. Level constants for $L_i$ may be increased
+as in Section~\ref{sec:time}. Then $T_iD_i\le4L_i$, the sample estimate
+is unchanged and the threshold exceeds $n$ for large $n$.
+The exception count has exponent $2-\beta$, while the group term has
+exponent $2+u-t_i=2-\beta_{i+1}$. The per-trial sample exponent is
+$1+\beta+t_i-\beta_i=1+X_0+\beta/d$. Thus all explicit sample calls per
+level, including distances, have exponent at most
+\[
+                 X_0+\sigma(1+X_0+\beta/d)<2-u
+\]
+before the arbitrarily small loss. Reporting costs exponent $2-\beta\le2-u$,
+quotas at most $1+2X_0$, and the leaf and recovery at most $2-u$.
+The gap $u-\delta$ absorbs solver losses and logarithms. If necessary use
+nearby rational parameters, taking $\beta$ slightly larger and preserving
+strict slack for the sample calls, to implement the powers. The same
+verification and restart analysis applies. For $\sigma=13/12$ the endpoint
+is $93/781$, excluded. This observation requires the bound on a full
+matching solver, not on an individual step of one.
+
+\clearpage
+\begin{thebibliography}{99}
+\raggedright
+\small
+\bibitem{tcs}
+TCS500. \emph{Truly subquadratic exact Euclidean bipartite matching},
+TCS-7377. Fixed revision \texttt{b8c7c680}. See
+\href{https://github.com/vaclavrozhon/TCS500/blob/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/RealPrograms.lean\#L88-L94}{\texttt{RealPrograms.lean}, lines 88--94}, \href{https://github.com/vaclavrozhon/TCS500/blob/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/ArithmeticMachine.lean\#L83-L154}{\texttt{ArithmeticMachine.lean}, lines 83--154},
+\href{https://github.com/vaclavrozhon/TCS500/blob/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/Models.lean\#L58-L60}{\texttt{Models.lean}} and
+\href{https://github.com/vaclavrozhon/TCS500/blob/b8c7c680650176a0e5b4a613c7f16a5b1df24065/Atlas500/GroupB/Optimization.lean\#L13-L15}{\texttt{Optimization.lean}}.
+\bibitem{matoya}
+Kazuki Matoya. \emph{Strongly Polynomial Weighted Bipartite Matching in
+$O_\eps(m^{1+\eps})$ Operations by Binary Isolation}.
+\href{https://hexagonmath.org/2612.06996v1}{Hexagon 2612.06996v1},
+24 December 2026. Preprint, Theorem 1 and Sections 2, 5--8.
+\bibitem{source}
+K. Matoya. \href{https://github.com/tomabou/weighted_bipartite_matching_near_linear/tree/1c6e41980bf1ffa188b5c19cb06f74e883855f9b}{Weighted bipartite matching proof sources},
+revision \texttt{1c6e4198}. See
+\href{https://github.com/tomabou/weighted_bipartite_matching_near_linear/blob/1c6e41980bf1ffa188b5c19cb06f74e883855f9b/BinaryNear/Main.lean\#L312}{\texttt{BinaryNear/Main.lean}},
+\href{https://github.com/tomabou/weighted_bipartite_matching_near_linear/blob/1c6e41980bf1ffa188b5c19cb06f74e883855f9b/BinaryNear/Time.lean\#L34-L55}{\texttt{BinaryNear/Time.lean}},
+\texttt{Near/Measure.lean}, \texttt{Near/Cost.lean},
+\texttt{Near/Family.lean}, \texttt{WeightedMatching/Code.lean} and
+\href{https://github.com/tomabou/weighted_bipartite_matching_near_linear/blob/1c6e41980bf1ffa188b5c19cb06f74e883855f9b/PROOF-SHA256SUMS}{the proof manifest}.
+\bibitem{fortune}
+Steven Fortune. \href{https://www.ibr.cs.tu-bs.de/courses/ws2526/ag/material/papers/Ch4/Fortune-1987-voronoi.pdf\#page=20}{A sweepline algorithm for Voronoi diagrams}.
+\emph{Algorithmica} 2 (1987), 153--174. Section 4, Theorem 4.4.
+\bibitem{topp}
+The Open Problems Project. \href{https://topp.openproblem.net/p6}{Problem 6,
+minimum Euclidean matching}. See the discussion of the bipartite case.
+\bibitem{kaplan}
+H. Kaplan, W. Mulzer, L. Roditty, P. Seiferth and M. Sharir.
+\emph{Dynamic Planar Voronoi Diagrams for General Distance Functions and
+Their Algorithmic Applications}. \href{https://arxiv.org/abs/1604.03654v4}{arXiv:1604.03654v4}.
+\href{https://doi.org/10.1007/s00454-020-00243-7}{DOI 10.1007/s00454-020-00243-7}.
+\bibitem{grid}
+R. Sharathkumar. A sub-quadratic algorithm for bipartite matching of
+planar points with bounded integer coordinates. \emph{SoCG}, 2013.
+\href{https://doi.org/10.1145/2462356.2480283}{DOI 10.1145/2462356.2480283}.
+See also the scope described in~\cite{topp}.
+\bibitem{gattani}
+Gattani, Raghvendra and Shirzadian. In \emph{Advances in Neural Information Processing Systems} 36 (2023).
+\href{https://proceedings.nips.cc/paper_files/paper/2023/hash/a24a75ef009ee73b160653c16b18f00e-Abstract-Conference.html}{Conference record and paper}.
+\bibitem{approx}
+Agarwal et al. An improved $\eps$-approximation algorithm for geometric
+bipartite matching. \href{https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.SWAT.2022.6}{SWAT 2022, article 6}. DOI 10.4230/LIPIcs.SWAT.2022.6.
+\bibitem{deblais}
+\emph{deblais: A Network Simplex for Exact Optimal Transport in Linear Memory}.
+\href{https://arxiv.org/abs/2612.10976}{arXiv:2612.10976}, 2026.
+\bibitem{transport}
+Genest and Coeurjolly. \emph{Scalable Exact Optimal Transport Assignments}.
+\href{https://arxiv.org/abs/2612.22399}{arXiv:2612.22399}, 2026, pp.~1--2 and 11.
+\bibitem{history}
+MercuryOM project archive. \emph{Subquadratic Euclidean bipartite matching}.
+\href{https://github.com/MercuryOM/subquadratic-euclidean-bipartite-matching/releases/tag/v0.1-candidate}{v0.1-candidate}
+and \href{https://github.com/MercuryOM/subquadratic-euclidean-bipartite-matching/releases/tag/v0.2-candidate}{v0.2-candidate},
+27 December 2026. See the
+\href{https://github.com/MercuryOM/subquadratic-euclidean-bipartite-matching/blob/164bd8096e14cb34ee2e4daf73a2e65a20642b58/Round4/README.md}{fixed v0.2 statement}.
+\bibitem{hk}
+J. E. Hopcroft and R. M. Karp. An $n^{5/2}$ algorithm for maximum matchings in
+bipartite graphs. \emph{SIAM Journal on Computing} 2 (1973), 225--231.
+\bibitem{basu}
+S. Basu. \href{https://www.math.purdue.edu/~sbasu/raag_survey2011_final.pdf}{Algorithms in Real Algebraic Geometry: A Survey}.
+Theorem 2.1 and Section 2.1.1.
+\end{thebibliography}
+\end{document}

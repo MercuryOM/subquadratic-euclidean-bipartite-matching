@@ -1,3 +1,17 @@
+# Exact planar Euclidean bipartite matching via sparse assignments and dual recovery
+
+**MercuryOM · English preprint · Not peer reviewed**
+
+[Read the paper](paper/v0.4-preprint/matching.pdf) · [LaTeX](paper/v0.4-preprint/matching.tex) · [Checksums](paper/v0.4-preprint/SHA256SUMS.txt)
+
+For two lists of n labelled planar points each, this paper proposes a zero-error randomized algorithm minimizing the total ordinary Euclidean length in expected O(n^(9/5+epsilon)) time for each fixed epsilon > 0. The bound is for the stated exact real RAM and relies on the cited explicit real-weight assignment theorem and geometric implementation. No finite-bit complexity bound or optimality of the exponent is claimed.
+
+The paper is the current statement of the proposed result. Internal mathematical review and partial Lean checks do not constitute end-to-end formal verification. AI systems contributed to proof development, programming, drafting and verification. Original contributions © MercuryOM. All rights reserved.
+
+---
+
+## Earlier research notes
+
 # Exact planar Euclidean bipartite matching: revised dependencies
 
 **MercuryOM · v0.3-candidate · Research candidate · Not peer reviewed**
