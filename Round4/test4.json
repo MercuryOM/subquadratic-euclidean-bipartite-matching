@@ -1,0 +1,43 @@
+{
+  "counts": {
+    "binary3": 512,
+    "signed3": 19683,
+    "random": 240,
+    "radical": 24
+  },
+  "stats": {
+    "strict_witness_edges": 17270,
+    "repeated": 33143,
+    "returns": 51571,
+    "deleted_pairs": 17064,
+    "tight_added": 12721,
+    "repair": 4343,
+    "max_q": 2,
+    "retries": 102946
+  },
+  "example": {
+    "C": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "permutation": [
+      0,
+      2,
+      1
+    ],
+    "optimal_cost": 0
+  }
+}

@@ -1,0 +1,34 @@
+[
+  {
+    "w": 1,
+    "T": 3,
+    "n": 18,
+    "strict_positives": 33,
+    "deficiency": 3,
+    "violations": 6
+  },
+  {
+    "w": 2,
+    "T": 4,
+    "n": 32,
+    "strict_positives": 140,
+    "deficiency": 4,
+    "violations": 12
+  },
+  {
+    "w": 3,
+    "T": 6,
+    "n": 60,
+    "strict_positives": 474,
+    "deficiency": 6,
+    "violations": 24
+  },
+  {
+    "w": 4,
+    "T": 8,
+    "n": 96,
+    "strict_positives": 1192,
+    "deficiency": 8,
+    "violations": 40
+  }
+]
